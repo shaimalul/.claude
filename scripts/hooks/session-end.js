@@ -4,7 +4,7 @@
  *
  * Cross-platform (Windows, macOS, Linux)
  *
- * Runs when Claude session ends. Creates/updates session log file
+ * Runs when an agent session ends. Creates/updates session log file
  * with timestamp for continuity tracking.
  */
 
@@ -14,6 +14,7 @@ const { getSessionsDir } = require('../lib/paths');
 const { getDateString, getTimeString, getSessionIdShort } = require('../lib/stamps');
 const { ensureDir, readFile, writeFile, replaceInFile } = require('../lib/files');
 const { readStdinJson, log } = require('../lib/hook-io');
+const { SESSION_NOTE_PLACEHOLDER } = require('../lib/session-note');
 
 async function main() {
   const hookInput = await readStdinJson();
@@ -49,7 +50,7 @@ async function main() {
 
 ## Current State
 
-[Session context goes here]
+${SESSION_NOTE_PLACEHOLDER}
 
 ### Completed
 - [ ]

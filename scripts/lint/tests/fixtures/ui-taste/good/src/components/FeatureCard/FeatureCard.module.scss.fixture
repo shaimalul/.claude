@@ -1,0 +1,23 @@
+@use 'styles/colors';
+@use 'styles/spacing';
+
+.title {
+  color: colors.$gray-90;
+}
+
+.card {
+  padding: spacing.$lg;
+  border: 1px solid colors.$gray-20;
+  background: colors.$gray-0;
+  box-shadow: 0 2px 8px colors.$shadow;
+}
+
+.spinner {
+  animation: turn 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}

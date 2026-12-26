@@ -1,0 +1,13 @@
+import { Trans } from 'react-i18next';
+import { HelpIcon } from '../icons/HelpIcon';
+
+type TermsNoticeProps = { helpUrl: string; termsUrl: string };
+
+export const TermsNotice = ({ helpUrl, termsUrl }: TermsNoticeProps) => (
+  <p>
+    <Trans i18nKey="terms.notice" components={{ termsLink: <a href={termsUrl} /> }} />
+    <a href={helpUrl} aria-label="Help with terms">
+      <HelpIcon aria-hidden="true" />
+    </a>
+  </p>
+);

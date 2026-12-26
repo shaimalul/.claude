@@ -1,0 +1,39 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { server } from '../../test/server';
+import { OrderSummary } from './OrderSummary';
+
+describe('OrderSummary', () => {
+  beforeEach(() => {
+    server.use(
+      http.get('/api/orders/o-1', () => HttpResponse.json({ id: 'o-1', total: 42 })),
+      http.post('/api/orders/o-1/submit', () => HttpResponse.json({ status: 'placed' })),
+    );
+  });
+
+  it('shows the order total from the API', async () => {
+    render(<OrderSummary orderId="o-1" />);
+
+    expect(await screen.findByText('Total: $42.00')).toBeInTheDocument();
+  });
+
+  it('confirms the order once the submit succeeds', async () => {
+    const user = userEvent.setup();
+    render(<OrderSummary orderId="o-1" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Place order' }));
+
+    expect(await screen.findByText('Order placed')).toBeInTheDocument();
+  });
+
+  it('shows an error when the submit fails', async () => {
+    server.use(http.post('/api/orders/o-1/submit', () => HttpResponse.json({ message: 'Declined' }, { status: 402 })));
+    const user = userEvent.setup();
+    render(<OrderSummary orderId="o-1" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Place order' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Declined');
+  });
+});

@@ -1,0 +1,58 @@
+/* Figures: a rounded panel on a faint drafting grid, a mono title block under it. Every figure is static. */
+.band{border-top:1px solid var(--rule)}
+.scene{position:relative;margin-top:var(--s6);padding:var(--s6) var(--s6) var(--s5);border:1px solid var(--rule);border-radius:var(--r-panel);background-color:var(--paper-2);background-image:linear-gradient(var(--grid-line) 1px,transparent 1px),linear-gradient(90deg,var(--grid-line) 1px,transparent 1px);background-size:24px 24px;background-position:-1px -1px}
+.edge{fill:none;stroke:var(--soft);stroke-width:1.2}
+.edge.hot{stroke:var(--accent);stroke-width:1.6}
+.head{fill:var(--soft)}.head.hot{fill:var(--accent)}
+.node rect{fill:var(--white);stroke:var(--node-line);stroke-width:1;rx:6px}
+.node text{font:600 var(--t-svg-node) var(--sans);fill:var(--ink-strong)}
+.node .sub{font:400 var(--t-svg-tag) var(--mono);fill:var(--muted)}
+.node.bad rect,.node.now rect{fill:var(--accent-tint);stroke:var(--accent)}
+.node.bad .sub,.node.now .sub{fill:var(--accent)}
+.node.dim rect{stroke:var(--rule-solid);stroke-dasharray:4 3;fill:none}
+.node.dim text{fill:var(--muted)}
+.note{font:400 var(--t-svg-tag) var(--mono);fill:var(--muted);paint-order:stroke;stroke:var(--paper-2);stroke-width:5px;stroke-linejoin:round}
+.stn{fill:var(--paper-2);stroke:var(--ink);stroke-width:1.5}
+.stn.done{fill:var(--ink)}
+.stn.no{fill:var(--del);stroke:var(--del)}
+.stn.now{fill:var(--accent-tint);stroke:var(--accent);stroke-width:2}
+.stn-x{stroke:var(--paper-2);stroke-width:2;fill:none}
+.stn-t{font:600 var(--t-svg-node) var(--sans);fill:var(--ink-strong)}
+.stn-s{font:400 var(--t-svg-sub) var(--mono);fill:var(--muted)}
+figcaption{margin-top:var(--s5);padding-top:var(--s3);border-top:1px solid var(--rule);font:400 var(--t-xs)/1.6 var(--mono);color:var(--muted);letter-spacing:.01em}
+/* Drawing parts ported from visual-explainer: boundaries, edge kinds, change flags, dimensions, numbered callouts */
+:root{--canvas-h:820px;--grid-line:rgba(255,255,255,.025);--node-line:#9fa6b0;--t-svg-sub:10px;--t-svg-tag:10.5px;--t-svg-node:13px;--t-svg-dim:11px;--t-svg-x:14px;--co:1.4rem;--co-gap:2rem;--dash:5 4;--dash-gone:4 3}
+.edge.async{stroke-dasharray:var(--dash)}
+.edge.new{stroke:var(--add)}.head.new{fill:var(--add)}
+.edge.gone{stroke:var(--del);stroke-dasharray:var(--dash-gone)}.head.gone{fill:var(--del)}
+.node.new rect{stroke:var(--add)}
+.node.gone rect{stroke:var(--del);stroke-dasharray:var(--dash-gone);fill:none}
+.node.gone text{fill:var(--muted)}
+.x{font:700 var(--t-svg-x) var(--sans);fill:var(--del)}
+.bnd{fill:none;stroke:var(--rule-solid);stroke-dasharray:var(--dash);rx:10px}
+.bnd-t{font:400 var(--t-svg-tag) var(--mono);fill:var(--muted)}
+.slot{fill:none;stroke:var(--rule-solid)}.slot.on{fill:var(--ink);stroke:var(--ink)}
+.axis{stroke:var(--rule-solid);stroke-width:1}
+.axis-t{font:400 var(--t-svg-tag) var(--mono);fill:var(--muted)}
+.dim .ext,.dim .ln,.ann{fill:none;stroke:var(--soft);stroke-width:1}
+.dim text{font:500 var(--t-svg-dim) var(--mono);fill:var(--ink);text-anchor:middle;paint-order:stroke;stroke:var(--paper-2);stroke-width:5px}
+.dim.key .ext,.dim.key .ln{stroke:var(--accent)}.dim.key text{fill:var(--accent)}
+.co circle{fill:var(--paper-2);stroke:var(--ink);stroke-width:1.2}
+.co text{font:600 var(--t-svg-dim) var(--mono);fill:var(--ink-strong);text-anchor:middle;dominant-baseline:central}
+.notes{margin-top:var(--s4);counter-reset:co;display:grid;gap:var(--s2)}
+.notes li{counter-increment:co;position:relative;padding-inline-start:var(--co-gap);font-size:var(--t-sm);max-width:62ch}
+.notes li::before{content:counter(co);position:absolute;inset-inline-start:0;top:.1em;width:var(--co);height:var(--co);border:1.2px solid var(--ink);border-radius:50%;font:600 var(--t-mono-sm)/var(--co) var(--mono);text-align:center;color:var(--ink-strong)}
+.node.lit rect{stroke:var(--accent);fill:var(--accent-tint)}
+.edge.lit{stroke:var(--accent)}
+.node rect,.edge{transition:stroke 150ms var(--ease-out),fill 150ms var(--ease-out)}
+.case:has(>p.yes) .chg rect,.case:has(>p.yes) path.chg{stroke:var(--add)}
+.case:has(>p.warn) .chg rect,.case:has(>p.warn) path.chg{stroke:var(--warn)}
+.case:has(>p.open) .chg rect,.case:has(>p.open) path.chg{stroke:var(--del)}
+.canvas{margin-top:var(--s6);border:var(--hair, 1px) solid var(--rule);border-radius:var(--r-panel);background:var(--paper-2);overflow:hidden}
+.canvas-bar{display:flex;justify-content:flex-end;padding:var(--s2) var(--s3);border-bottom:1px solid var(--rule)}
+.canvas-bar .copy{margin-top:0}
+.canvas-view{display:block;width:100%;height:min(78vh,var(--canvas-h));border:0;background:var(--paper)}
+.canvas figcaption{margin:0;padding:var(--s3) var(--s5) var(--s4)}
+.canvas:fullscreen{display:flex;flex-direction:column;border-radius:0}
+.canvas:fullscreen .canvas-view{flex:1;height:auto}
+@media (max-width:900px){.scene{padding:var(--s5) var(--s4) var(--s4)}}

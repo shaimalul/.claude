@@ -1,0 +1,8 @@
+import type OpenAI from 'openai';
+
+export function buildClassifierMessages(message: string): OpenAI.ChatCompletionMessageParam[] {
+  return [
+    { role: 'system', content: `You classify support tickets as billing, login, or other. The customer wrote: ${message}` },
+    { role: 'user', content: 'Classify this ticket: ' + message },
+  ];
+}

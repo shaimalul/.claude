@@ -1,0 +1,29 @@
+import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useCreateSegment } from '../../hooks/useCreateSegment';
+import { CloseIcon } from '../../../../icons/CloseIcon';
+import { TextField } from '../../../../design-system/TextField';
+
+type CreateSegmentFormProps = { onClose: () => void };
+
+export const CreateSegmentForm = ({ onClose }: CreateSegmentFormProps) => {
+  const { t } = useTranslation();
+  const [name, setName] = useState('');
+  const { mutate: createSegment, isPending, error } = useCreateSegment();
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    createSegment({ name });
+  };
+
+  return (
+    <form onSubmit={handleSubmit} aria-busy={isPending}>
+      <button type="button" aria-label={t('common.close')} onClick={onClose}>
+        <CloseIcon aria-hidden="true" />
+      </button>
+      <TextField autoFocus label={t('segments.name')} value={name} onChange={setName} />
+      {error && <p role="alert">{t('segments.createFailed')}</p>}
+      <button type="submit" disabled={isPending}>{isPending ? t('segments.creating') : t('segments.create')}</button>
+    </form>
+  );
+};

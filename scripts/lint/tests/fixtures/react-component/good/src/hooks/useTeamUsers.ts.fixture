@@ -1,0 +1,14 @@
+import { useQuery } from '@tanstack/react-query';
+import { useParams } from 'react-router-dom';
+
+import { QUERY_KEYS } from '../constants/queryKeys';
+import { userService } from '../services/userService';
+
+export const useTeamUsers = (pageSize: number) => {
+  const teamId = useParams().teamId ?? '';
+  return useQuery({
+    queryKey: [QUERY_KEYS.TEAM_USERS, teamId, pageSize],
+    queryFn: () => userService.getByTeam(teamId, pageSize),
+    enabled: Boolean(teamId),
+  });
+};

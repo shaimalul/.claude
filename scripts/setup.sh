@@ -28,6 +28,9 @@ if [ ! -d "$CLAUDE_DIR/.git" ]; then
     echo ""
 fi
 
+# The lint hooks load ESLint and typescript-eslint from node_modules
+npm --prefix "$CLAUDE_DIR" ci --omit=dev --no-audit --no-fund
+
 # Generate settings.json from template
 if [ -f "$OUTPUT" ]; then
     echo "settings.json already exists."

@@ -1,0 +1,41 @@
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import type { Ticket } from '../../types/ticket';
+import { TicketFilters } from './TicketFilters';
+import { TicketRow } from './TicketRow';
+import styles from './TicketList.module.scss';
+
+interface TicketListProps {
+  isCompact: boolean;
+}
+
+export function TicketList({ isCompact }: TicketListProps) {
+  const { t } = useTranslation();
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [sortBy, setSortBy] = useState(localStorage.getItem('ticketSort') ?? 'date');
+
+  useEffect(() => {
+    fetch(`/api/tickets?sort=${sortBy}`)
+      .then(response => response.json())
+      .then(setTickets);
+  }, [sortBy]);
+
+  return (
+    <section className={`${styles.list} ${isCompact ? styles.compact : ''}`}>
+      <select value={sortBy} onChange={event => setSortBy(event.target.value)} aria-label={t('tickets.sortBy')}>
+        <option value="date">{t('tickets.sortByDate')}</option>
+        <option value="urgency">{t('tickets.sortByUrgency')}</option>
+      </select>
+      <TicketFilters setSortBy={setSortBy} />
+      <button type="button" disabled={isCompact || !tickets.length || !sortBy} title={isCompact ? t('tickets.compactHint') : t('tickets.export')}>
+        {t('tickets.export')}
+      </button>
+      <ul>
+        {tickets.map(ticket => (
+          <TicketRow key={ticket.id} ticket={ticket} />
+        ))}
+      </ul>
+    </section>
+  );
+}

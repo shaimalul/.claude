@@ -1,8 +1,7 @@
 ---
 name: find-bug
-description: Disciplined diagnosis loop for hard bugs and performance regressions. Reproduce, minimise, hypothesise, instrument, fix, regression-test. Use when something is broken, throwing, failing, flaky, or slow.
-argument-hint: [error log, stack trace, file path, or bug description]
-allowed-tools: Task, Read, Grep, Glob, Bash, Edit, Write
+description: Disciplined diagnosis loop for hard bugs and performance regressions (reproduce, minimise, hypothesise, instrument, fix, regression-test). Use when something is broken, throwing, failing, flaky, or slow.
+argument-hint: "[error log, stack trace, file path, or bug description]"
 model: opus
 ---
 
@@ -10,11 +9,13 @@ model: opus
 
 A discipline for hard bugs. Skip a phase only when you can justify skipping it out loud.
 
-See [patterns.md](patterns.md) for common bug patterns and error analysis strategies.
+Enforced by [scripts/debug-leftovers.sh](scripts/debug-leftovers.sh): no `[DEBUG-...]` log left in a changed or untracked file (Phase 6). Many classic bug shapes are lint rules already (`effect-needs-deps`, `no-stale-state-read`, `no-query-in-loop`, `no-disable-floating-promises`, `no-open-cors`), so a bug they would have caught is also a missing-check finding.
 
 Follow the `domain-modeling` consumer rules while exploring, so your mental model of the modules uses the project's own vocabulary, and check ADRs in the area you are touching.
 
-## Bug Context: $ARGUMENTS
+## Bug Context
+
+The bug report in `$ARGUMENTS`, or the one the caller handed over: an error log, stack trace, symptom, or file path.
 
 ## Redact
 
@@ -40,7 +41,7 @@ Spend disproportionate effort here. Be aggressive. Be creative. Refuse to give u
 1. FAILING TEST at whatever seam reaches the bug: unit, integration, or e2e
 2. CURL or HTTP script against a running dev server
 3. CLI INVOCATION with a fixture input, diffing stdout against a known-good snapshot
-4. HEADLESS BROWSER script (Playwright) that drives the UI and asserts on DOM, console, or network
+4. BROWSER LOOP that drives the UI and asserts on DOM, console, or network: the built-in browser tools (`CLAUDE.md` MCP-First Tool Routing), or a Playwright script when the loop must rerun unattended
 5. REPLAY A CAPTURED TRACE. Save a real request, payload, or event log to disk and replay it through the code path in isolation
 6. THROWAWAY HARNESS. A minimal subset of the system, one service with mocked deps, that exercises the bug path with a single function call
 7. PROPERTY OR FUZZ LOOP. For "sometimes wrong output", run 1000 random inputs and look for the failure mode
@@ -61,6 +62,10 @@ A 30-second flaky loop is barely better than no loop. A 2-second deterministic o
 ### Non-deterministic bugs
 
 The goal is not a clean repro, it is a HIGHER REPRODUCTION RATE. Loop the trigger 100 times, parallelise, add stress, narrow timing windows, inject sleeps. A 50 percent flake is debuggable. A 1 percent flake is not. Keep raising the rate until it is.
+
+### Passes alone, fails in the suite
+
+Another test file leaks state into this one (a global, a mock left installed, a file, a database row). The first loop finds the POLLUTER before any theory: run [scripts/find-polluter.sh](scripts/find-polluter.sh) with the target file and a runner that runs its files serially in one process. It runs each candidate then the target, and names the first pair that goes red. That pair is the loop for Phase 2.
 
 ### When you genuinely cannot build a loop
 
@@ -131,6 +136,8 @@ Performance branch: for regressions, logs are usually wrong. Establish a baselin
 
 ## Phase 5: Fix and Regression Test
 
+Fix at the SOURCE, not at the crash. The line that throws is where a bad value is used; trace that value back up the call chain to the first place it goes wrong, and fix it there. A guard at the crash line (`?? 0`, `?.`, a try/catch) hides the bad value from every other reader. Then add DEFENSE IN DEPTH: a check that rejects the bad value at the boundary where it entered (API input, parser, constructor), so the next path that carries it fails loud and early.
+
 Write the regression test BEFORE the fix, but only if there is a CORRECT SEAM for it.
 
 A correct seam is one where the test exercises the REAL bug pattern as it occurs at the call site. If the only available seam is too shallow (a single-caller test when the bug needs multiple callers, a unit test that cannot replicate the chain that triggered it), a regression test there gives false confidence.
@@ -151,58 +158,44 @@ Required before declaring done:
 
 - [ ] Original repro no longer reproduces (re-run the Phase 1 loop)
 - [ ] Regression test passes, or the absence of a correct seam is documented
-- [ ] All `[DEBUG-...]` instrumentation removed (grep the prefix)
+- [ ] All `[DEBUG-...]` instrumentation removed: `bash ~/.claude/skills/find-bug/scripts/debug-leftovers.sh` exits 0
 - [ ] Throwaway harnesses removed, or moved to a clearly marked debug location
 - [ ] The hypothesis that turned out correct is stated in the commit or PR message, so the next debugger learns
 
 Then ask: WHAT WOULD HAVE PREVENTED THIS BUG?
 
-If the answer is architectural (no good test seam, tangled callers, hidden coupling), hand off to `/refactor` with the specifics, and reference `codebase-design` for the seam vocabulary. Make that recommendation AFTER the fix is in, not before. You have more information now than when you started.
+If the answer is architectural (no good test seam, tangled callers, hidden coupling), recommend the structural change with the specifics, and reference `codebase-design` for the seam vocabulary. Make that recommendation AFTER the fix is in, not before. You have more information now than when you started.
 
 ## Delegation
 
-For a bug spanning unfamiliar code, spawn `bug-finder-agent` with the Task tool once Phase 1 is complete. Pass it the red-capable command and its output. An agent spawned before the loop exists will theorise, which is the failure this skill prevents.
-
-```
-subagent_type: bug-finder-agent
-prompt: |
-  Bug: $ARGUMENTS
-
-  Red-capable loop (already run, already red):
-  [command invocation]
-  [its output]
-
-  Minimised repro:
-  [the smallest scenario that still goes red]
-
-  Work Phases 3 through 5 of the find-bug skill: 3-5 ranked falsifiable
-  hypotheses, then instrument one variable at a time with [DEBUG-xxxx] tagged
-  logs, then fix with a regression test at a correct seam.
-```
-
-For security bugs, delegate to `security-agent`. For performance bugs in infrastructure, involve `devops-agent`.
+This skill runs inside `bug-finder-agent`, which cannot spawn agents. A security bug: say so in the report and recommend `security-agent`. A performance bug in infrastructure: recommend `devops-agent`.
 
 ## Output Format
 
-```markdown
+````markdown
 ## Bug Analysis
 
 ### Feedback Loop
+
 Command: `[the one command]`
 Verdict: red on the reported symptom, [N]ms, deterministic
 
 ### Minimised Repro
+
 [the smallest scenario that still goes red]
 
 ### Hypotheses Considered
-| # | Hypothesis | Prediction | Verdict |
-|---|-----------|------------|---------|
-| 1 | ... | ... | Confirmed / Ruled out |
+
+| #   | Hypothesis | Prediction | Verdict               |
+| --- | ---------- | ---------- | --------------------- |
+| 1   | ...        | ...        | Confirmed / Ruled out |
 
 ### Root Cause
+
 [Why this happens. The confirmed hypothesis, stated plainly.]
 
 ### Location
+
 - File: path/to/file.ts
 - Line: 42
 - Function: processUser
@@ -210,41 +203,26 @@ Verdict: red on the reported symptom, [N]ms, deterministic
 ### Fix
 
 ```typescript
-// Before (buggy)
-const normalized = email.toLowerCase();
+// Before (buggy) - the parser lets a missing email through, and the service crashes on it
+const user = { name: body.name, email: body.email };
 
-// After (fixed)
-const normalized = email?.toLowerCase() ?? '';
+// After (fixed) - the boundary rejects it, so no later reader sees a bad value
+if (typeof body.email !== "string" || body.email === "") throw new ValidationError("email is required");
+const user = { name: body.name, email: body.email };
 ```
 
 ### Regression Test
+
 Seam: [where the test lives, and why that seam is correct]
 [or: No correct seam exists. [Why.] This is a finding in its own right.]
 
 ### What Would Have Prevented This
-[Architectural or process answer. Hand off to /refactor or /cleanup if architectural.]
+
+[Architectural or process answer. If architectural, name the seam that was missing.]
 
 ### Related Patterns
+
 - [Other places in the codebase that might have the same issue]
-```
+````
 
-## Input Types Supported
-
-Error logs, stack traces, file references, user reports, or a mix:
-
-```
-/find-bug TypeError: Cannot read property 'name' of undefined
-    at UserProfile (src/components/UserProfile.tsx:15:23)
-```
-
-```
-/find-bug When I click the submit button twice quickly, two orders are created
-```
-
-```
-/find-bug The API returns 500 when email is empty:
-POST /api/users { "name": "John", "email": "" }
-Server log: TypeError: email.toLowerCase is not a function
-```
-
-Whatever the input shape, Phase 1 comes first. A stack trace is a clue, not a feedback loop.
+Whatever the input (an error log, a stack trace, a user report), Phase 1 comes first. A stack trace is a clue, not a feedback loop.

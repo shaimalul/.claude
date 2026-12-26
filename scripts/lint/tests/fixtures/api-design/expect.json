@@ -1,0 +1,7 @@
+{
+  "src/users/users.controller.ts.fixture": [
+    "claude-rules/rest-route-path",
+    "claude-rules/validate-request-body",
+    "claude-rules/no-raw-http-status"
+  ]
+}

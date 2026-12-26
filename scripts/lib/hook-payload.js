@@ -1,5 +1,5 @@
 /**
- * Builders for Claude Code hook stdin payloads.
+ * Builders for agent hook stdin payloads.
  *
  * Single source of truth for the documented hook input contract, so a docs
  * revision is a one-file change rather than a sweep across every test.
@@ -61,7 +61,7 @@ function sessionStart(source = 'startup', overrides = {}) {
     ...commonFields(overrides),
     hook_event_name: 'SessionStart',
     source,
-    model: 'claude-sonnet-5',
+    model: 'test-model',
   };
 }
 

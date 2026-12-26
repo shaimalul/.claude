@@ -1,0 +1,7 @@
+## Heads up 👋
+Shop CI now has a new "Core Dependencies" job. **What it does:** it checks shared packages against one version list.
+- react
+- react-router
+- MUI
+For now it only warns. It won't fail your build. Details are in [the docs](https://docs.example.com/core-deps).
+Let me know if you have any questions!

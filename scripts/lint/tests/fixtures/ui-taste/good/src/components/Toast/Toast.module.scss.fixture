@@ -1,0 +1,39 @@
+@use 'styles/colors';
+@use 'styles/layers';
+@use 'styles/spacing';
+
+.toast {
+  position: fixed;
+  inset-block-end: spacing.$lg;
+  inset-inline-end: spacing.$lg;
+  z-index: layers.$toast;
+  padding: spacing.$md;
+  background: colors.$gray-90;
+  color: colors.$gray-0;
+  animation: toast-in 300ms var(--ease-out);
+  transition: opacity 150ms var(--ease-out), transform 200ms var(--ease-out);
+}
+
+.close:focus-visible {
+  outline: 2px solid colors.$blue-50;
+  outline-offset: 2px;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(spacing.$sm) scale(0.95);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+    transition: opacity 150ms var(--ease-out);
+  }
+}

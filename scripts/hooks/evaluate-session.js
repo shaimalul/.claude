@@ -4,14 +4,23 @@
  *
  * Cross-platform (Windows, macOS, Linux)
  *
- * Runs on Stop hook to detect extraction opportunities from Claude Code sessions.
- * Analyzes transcript for patterns indicating non-obvious discoveries.
+ * Runs on Stop hook to detect extraction opportunities from agent sessions.
+ * Scores only what the agent said lately, so file contents and tool output read
+ * during the session never count, and recommends at most once per session.
  */
 
 const path = require('path');
 const fs = require('fs');
 const { readFile, countInFile } = require('../lib/files');
-const { readStdinJson, log } = require('../lib/hook-io');
+const { readStdinJson, log, output } = require('../lib/hook-io');
+const { latestAssistantTexts } = require('../lib/transcript');
+const { claimOnce } = require('../lib/once-per-session');
+
+const RECENT_ASSISTANT_MESSAGES = 10;
+
+// One turn of session length: a user message or a tool result fed back to the model.
+// Claude Code logs both as "type":"user"; an event-log transcript has user.message and tool.execution_complete.
+const TURN_ENTRY = /"type":"(?:user|user\.message|tool\.execution_complete)"/g;
 
 // Patterns indicating extractable knowledge (debugging, discoveries, workarounds)
 const EXTRACTION_TRIGGERS = [
@@ -76,13 +85,18 @@ function loadThresholds() {
   }
 }
 
-function recommend(triggers, score, qualityThreshold) {
-  if (score >= qualityThreshold) {
+function recommend(triggers, score, qualityThreshold, sessionId) {
+  if (score >= qualityThreshold && !claimOnce('learning-reminded', sessionId)) {
+    log(`${PREFIX} Already recommended /extract-learning in this session`);
+  } else if (score >= qualityThreshold) {
     log(`${PREFIX} ================================================`);
     log(`${PREFIX} RECOMMENDED: Run /extract-learning`);
     log(`${PREFIX} ================================================`);
     log(`${PREFIX} Detected patterns: ${triggers.matches.slice(0, 3).join(', ')}`);
     log(`${PREFIX} This session likely contains extractable knowledge.`);
+    output({
+      systemMessage: `This session likely holds reusable knowledge (${triggers.matches.slice(0, 3).join(', ')}). Run /extract-learning to capture it.`,
+    });
   } else if (triggers.count > 0) {
     log(`${PREFIX} Consider /extract-learning if significant discoveries were made`);
     log(`${PREFIX} Score: ${score} (threshold: ${qualityThreshold})`);
@@ -96,23 +110,24 @@ async function main() {
 
   // transcript_path arrives on the hook's stdin payload, not the environment.
   // See https://code.claude.com/docs/en/hooks
-  const transcriptPath = (await readStdinJson())?.transcript_path;
+  const payload = (await readStdinJson()) || {};
+  const transcriptPath = payload.transcript_path;
   const transcript = transcriptPath && fs.existsSync(transcriptPath) ? readFile(transcriptPath) : null;
   if (!transcript) process.exit(0);
 
-  const messageCount = countInFile(transcriptPath, /"type":"user"/g);
+  const messageCount = countInFile(transcriptPath, TURN_ENTRY);
   if (messageCount < minSessionLength) {
     log(`${PREFIX} Session too short (${messageCount} messages), skipping evaluation`);
     process.exit(0);
   }
 
-  const triggers = countPatternMatches(transcript, EXTRACTION_TRIGGERS);
-  const exclusions = countPatternMatches(transcript, EXCLUSION_PATTERNS);
+  const said = [...latestAssistantTexts(transcript, RECENT_ASSISTANT_MESSAGES), payload.last_assistant_message || ''].join('\n');
+  const triggers = countPatternMatches(said, EXTRACTION_TRIGGERS);
+  const exclusions = countPatternMatches(said, EXCLUSION_PATTERNS);
   log(`${PREFIX} Session analysis: ${messageCount} messages, ${triggers.count} triggers, ${exclusions.count} exclusions`);
 
-  recommend(triggers, triggers.count - exclusions.count, qualityThreshold);
+  recommend(triggers, triggers.count - exclusions.count, qualityThreshold, payload.session_id);
   log(`${PREFIX} Run /extract-learning to integrate patterns into existing domain skills`);
-  process.exit(0);
 }
 
 main().catch(err => {

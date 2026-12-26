@@ -1,0 +1,21 @@
+terraform {
+  required_version = ">= 1.6"
+}
+
+resource "aws_cloudwatch_log_group" "eks" {
+  name = "/aws/eks/${var.cluster_name}/cluster"
+}
+
+resource "aws_eks_cluster" "main" {
+  name     = var.cluster_name
+  version  = var.kubernetes_version
+  role_arn = aws_iam_role.cluster.arn
+
+  vpc_config {
+    subnet_ids              = var.private_subnet_ids
+    endpoint_private_access = true
+    endpoint_public_access  = false
+  }
+
+  depends_on = [aws_cloudwatch_log_group.eks]
+}

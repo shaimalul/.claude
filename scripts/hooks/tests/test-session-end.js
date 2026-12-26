@@ -16,7 +16,7 @@ const HOOK = path.join(__dirname, '..', 'session-end.js');
 const SESSION_ID = 'abcdef0123456789';
 
 const listSessions = sandbox => {
-  const dir = path.join(sandbox.claudeDir, 'sessions');
+  const dir = path.join(sandbox.configDir, 'sessions');
   return fs.existsSync(dir) ? fs.readdirSync(dir) : [];
 };
 
@@ -53,8 +53,8 @@ describe('HK-SE session-end', () => {
   });
 
   // D-02 regression proof: session_id is a stdin field, not an environment
-  // variable. Red while the hook reads process.env.CLAUDE_SESSION_ID, which
-  // collapses every session into a single "-default-" file per day.
+  // variable. Reading it from the environment collapses every session into a
+  // single "-default-" file per day.
   test('HK-SE-04 names the file from the stdin session_id', async () => {
     await runHook(HOOK, {
       stdin: sessionEnd({ session_id: SESSION_ID }),

@@ -1,0 +1,10 @@
+type DeleteSegmentDialogProps = { segmentName: string; onConfirm: () => void; onCancel: () => void };
+
+export const DeleteSegmentDialog = ({ segmentName, onConfirm, onCancel }: DeleteSegmentDialogProps) => (
+  <div role="alertdialog" aria-modal="true" aria-labelledby="delete-segment-title" aria-describedby="delete-segment-impact">
+    <h2 id="delete-segment-title">Delete {segmentName}?</h2>
+    <p id="delete-segment-impact">Experiences that target this segment stop running. This cannot be undone.</p>
+    <button type="button" onClick={onCancel}>Cancel</button>
+    <button type="button" onClick={onConfirm}>Delete segment</button>
+  </div>
+);

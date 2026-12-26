@@ -1,0 +1,4 @@
+{
+  "src/components/OrderSummary/OrderSummary.module.scss.fixture": ["css/logical-properties", "css/no-100vh", "css/no-raw-color", "css/no-raw-font-size", "css/no-px-spacing"],
+  "src/components/OrderSummary/OrderSummary.styles.ts.fixture": ["claude-rules/styled-css"]
+}

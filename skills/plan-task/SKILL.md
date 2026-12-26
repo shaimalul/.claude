@@ -1,40 +1,34 @@
 ---
 name: plan-task
-description: Plan a task by analyzing requirements and creating an implementation roadmap with the mastermind-agent, grounded in the project's domain docs.
-argument-hint: [task-description]
+description: Plan a task with the mastermind-agent and its specialists, grounded in the project's domain docs and conventions, and return the plan in the conversation.
+argument-hint: "[task-description]"
+disable-model-invocation: true
 allowed-tools: Task, Read, Grep, Glob, Bash, Write, Edit, AskUserQuestion
 model: opus
-disable-model-invocation: true
 ---
 
 # Task Planning
 
-Plan a task and produce an implementation roadmap.
+Plan a task and return the roadmap in the conversation.
 
 Extends: `plan-base`
 
 ## Task: $ARGUMENTS
 
-## Workflow
-
-1. Domain Discovery
-2. Mastermind Invocation
-3. Plan Output Format
-4. Grill Interview, including the mandatory seams branch
-
-All four are defined in `plan-base`.
+Runs the whole `plan-base` Workflow; the Output step is owned here, and the Goldfish Review runs on what it writes.
 
 ## Overrides
 
-### Scope
+### Output
 
-This is the plain planning flow. Use it for a task big enough to need research, specialist agents, and an interview, but small enough that the resulting plan can be executed in one session.
+Save the plan in Plan Output Format, with the Decisions Locked table filled from the grill, to `plan-{task-slug}.md` in the OS temp folder: the goldfish reviewers read it there. After the Goldfish Review, return the final plan in the conversation. Nothing is written to `ai_plans/`.
 
-What this skill does NOT do:
+Done when the final plan is in the conversation and every grill answer and goldfish decision is in Decisions Locked.
 
-- No phase documents. The plan is returned in the conversation and nothing is written to `ai_plans/`. Use `/plan-to-docs` when the work is too big for one session
-- No implementation. The plan stops at the roadmap
+### To Build
 
-### Why Write and Edit are allowed
+Building the plan here is an implementation: record the start point, the already-dirty paths, and the baseline first, and end with `quality-gate`, per Post-Implementation Verification in `CLAUDE.md`. Handing the build to mastermind-agent: pass it all three, so the gate runs once, here.
 
-The grill updates `CONTEXT.md` and creates ADRs inline as decisions land, per `plan-base`. Those are the ONLY files this skill writes. It never touches source code.
+### Size Check
+
+If the plan has more phases than one session can build, say so and tell the user to run `/plan-to-docs` with the same task. The grill answers carry over as its Decisions Locked.

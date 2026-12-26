@@ -1,0 +1,10 @@
+{
+  "src/components/UserList/UserList.tsx.fixture": [
+    "claude-rules/props-type-naming", "claude-rules/constants-outside-component", "claude-rules/boolean-state-naming",
+    "claude-rules/handler-naming", "claude-rules/no-nested-component", "claude-rules/no-classname-ternary",
+    "claude-rules/no-index-key", "claude-rules/no-setter-prop"
+  ],
+  "src/hooks/useTeamUsers.ts.fixture": ["claude-rules/query-key-constants", "claude-rules/query-enabled-guard"],
+  "src/contexts/SessionContext.tsx.fixture": ["claude-rules/props-type-naming", "claude-rules/no-unstable-context-value", "claude-rules/no-jsx-variable-return"],
+  "src/components/BrandLogo/BrandLogo.tsx.fixture": ["claude-rules/no-svg-fixed-id"]
+}

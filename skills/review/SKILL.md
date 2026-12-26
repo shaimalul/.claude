@@ -1,440 +1,113 @@
 ---
 name: review
-description: Code Review - Review local branch changes or GitHub PR with specialist agents
-argument-hint: [github-pr-url] [context]
-allowed-tools: Task, Bash, Read, Grep, Glob, TodoWrite, Write, WebFetch
+description: Review the current branch's changes or a GitHub PR with specialist agents, against the repo's standards and the spec. Use when code is ready to check, when asked to review a branch, a diff, or a PR URL.
+argument-hint: "[github-pr-url] [context]"
 ---
 
 # Code Review
 
-Comprehensive code review using all relevant specialist agents in parallel.
+- `/review [context]` - review the current branch's changes
+- `/review <github-pr-url> [context]` - review a GitHub PR and leave a pending review
 
-**Modes:**
-- `/review [context]` - Review current branch changes
-- `/review <github-pr-url> [context]` - Review a GitHub PR and leave a pending review
+Extends: `review-base` (prefixes, comment style, the two axes, the learning loop, and the scripts in its [MACHINERY.md](../review-base/MACHINERY.md)). This file adds the run order, the spec search, and the report ([REPORT.md](REPORT.md)).
 
-Extends: `review-base` - prefixes, severity, agent routing, comment style, the fixed point, the two axes, the smell baseline, shared machinery, and the learning loop all live there. This file adds only spec-source discovery, the Spec sub-agent, the full prefixed report, and the follow-up TODO pass.
+Enforced by [scripts/check-review-run.js](scripts/check-review-run.js) (with [check-review-report.js](scripts/check-review-report.js) and [findings-format.js](scripts/findings-format.js); shared helpers [read-env.js](scripts/read-env.js) and [prompt-parts.js](scripts/prompt-parts.js)) at the end of every run: the deterministic reviewer ran, every routed agent answered through a built prompt, the Spec agent ran when there is a spec, the report fragment and page exist and follow REPORT.md, and a GitHub payload is the one the script built, with no prefix and no AI attribution in any comment.
 
-## FULLY AUTOMATED WORKFLOW
+## Guardrails
 
-This command runs **without any user prompts**. It will:
-1. Detect mode (local branch vs GitHub PR)
-2. Fetch changes (git diff or GitHub API)
-3. Analyze code using specialist agents in parallel
-4. Post findings as draft comments on GitHub (GitHub mode only)
-5. Generate a comprehensive review report
-6. Display the final summary with links
+Whatever the diff size or the user's hurry:
 
-**Do NOT ask user questions during execution.** Proceed directly through all phases.
+- The orchestrator spawns the agents and never reviews the diff itself. A one-line diff still gets security-agent, architect-agent, and bug-finder-agent, each spawned with the Agent tool
+- One PR per run. Several PR URLs: run the whole workflow once per PR, in sequence, each with its own report
+- The report page `review-report.html` is written in every run, even when the user asks for a chat answer only or says not to post: chat gets its link and a short summary
+- The findings are only what the agents returned. An agent that failed twice is listed as "failed"; the orchestrator never writes its findings in its place
+- The run asks no questions until the report is written. The exceptions are the post question (Phase 6b) and the learning approval (Phase 7); embedded mode asks neither
 
-## Instructions
+## Phases
 
-### Phase 0: Mode Detection
+Run them in order. Every shell call starts with `. "<REVIEW_ENV>"`, the path written out literally.
 
-Run Step A of `review-base`'s [MACHINERY.md](../review-base/MACHINERY.md). It sets `MODE`, `PR_URL`, and `CONTEXT`.
+### Phase 1: Start
 
----
+Run Steps A and B of [MACHINERY.md](../review-base/MACHINERY.md): one call to `start-review.sh` with the arguments the user typed. Exit 1 is a STOP: report it and end the review. Exit 3 in GitHub mode: follow its fallback.
 
-### Phase 1: Get Changes
+A calling skill may put three tokens in `CONTEXT`:
 
-Run **Fixed Point** from `review-base` FIRST. A ref that does not resolve, or an empty diff, stops the review here rather than inside seven parallel sub-agents.
+- `fixed-point=<sha>`: the script already used it
+- `spec=<path>`: Phase 2 uses that file as the spec and skips its search
+- `embedded`: another skill (`/implement-phase`) owns the run. Phase 7 only lists learning candidates and Phase 8 is skipped, so the review asks nothing and edits no configuration
 
-Then run Step B of `review-base`'s [MACHINERY.md](../review-base/MACHINERY.md).
+### Phase 2: Find the Spec and the Standards
 
-Local mode produces `CHANGED_FILES_LIST`, `DIFF_CONTENT`, and `ASSETS_DIR`. GitHub mode additionally produces per-file diffs, file contents at head, `FINDINGS_FILE`, and the existing-discussions summary that Phase 3 feeds to agents.
+The Spec axis needs the originating requirement. Take the first hit:
 
----
+1. `spec=<path>` from Phase 1
+2. Issue references (`#123`, `Closes #45`) in `$COMMITS_FILE`, and in GitHub mode in `$ASSETS_DIR/pr_description.txt`. Fetch them per MCP-First Tool Routing, never WebFetch
+3. A path passed as an argument
+4. An `ai_plans/{slug}/` folder whose slug matches the branch (the PR's head branch in GitHub mode). Prefer the phase document whose Files to Add and Files to Edit overlap the diff; else the folder README. GitHub mode reads it at the PR head (`$FILES_DIR`, or the contents API at the head sha), never from the local checkout
+5. A PRD or spec under `docs/` or `specs/` matching the branch or feature, read the same way
+6. Nothing found, or a PR whose repo is not this checkout's `origin`: no spec. Ask nothing
 
-### Phase 1.5: Identify the Spec Source
+Write the spec's contents to `$ASSETS_DIR/spec.md` with the Write tool. With no spec, write no `spec.md`: the Spec agent is skipped.
 
-The SPEC axis needs the originating requirement. Look for it in this order and stop at the first hit:
+Write every file in the reviewed repo that documents how its code is written (`CODING_STANDARDS.md`, `CONTRIBUTING.md`, `CLAUDE.md`, `AGENTS.md`, `docs/` conventions) to `$ASSETS_DIR/standards_sources.txt`, one path per line. A documented repo standard outranks the smell baseline.
 
-1. Issue references in the commit messages from `git log $FIXED_POINT..HEAD --oneline` (`#123`, `Closes #45`). Fetch with the `gh` CLI, never WebFetch
-2. A path passed as an argument to this skill
-3. An `ai_plans/{slug}/` folder whose slug matches the branch name or the feature. Prefer the specific phase document whose Files to Add / Files to Edit overlap the diff; fall back to the folder README
-4. A PRD or spec file under `docs/` or `specs/` matching the branch name or feature
-5. Ask the user where the spec is
-
-Set `SPEC_SOURCE` to the fetched contents or path. If the user says there is no spec, set `SPEC_SOURCE=none`; the Spec sub-agent is skipped and the report says "no spec available".
-
-This is what closes the loop with planning: `/plan-to-docs` writes the phase document, `/implement-phase` builds it, and this phase feeds that exact document back in as the thing the diff is judged against.
-
----
-
-### Phase 2: Categorize Changed Files
-
-Apply the **Agent Routing Table** from `review-base` to `CHANGED_FILES_LIST` to decide which agents to spawn.
-
----
-
-### Phase 3: Spawn Specialist Agents in Parallel
-
-Use the **Task tool** to spawn multiple agents simultaneously based on changed files.
-
-### Agent Output Format
-
-Append the Agent Output Format block from `review-base` to every agent prompt below, in full. Sub-agents have no other access to it.
-
-### Comment Style
-
-Defined in `review-base` under Comment Style Guidelines. Do not restate it in agent prompts - reference it.
-### Mode-Specific Prompt Content
-
-**LOCAL mode:** Include the git diff output directly in each agent's prompt:
-```
-Review ONLY the following diff. Do NOT review unchanged code.
-
-Branch: [current branch name]
-
-Diff (review ONLY these changes):
-[git diff output]
-
-IMPORTANT: Only review the lines shown in the diff (+ and - lines).
-Do NOT comment on existing code that wasn't changed in this branch.
-```
-
-**GITHUB mode:** Reference the assets directory with saved diffs:
-```
-Review this GitHub PR. Do NOT review unchanged code.
-
-Assets: $ASSETS_DIR
-Diffs: $DIFFS_DIR/*.diff
-Full files: $FILES_DIR
-
-IMPORTANT: Only review the lines shown in the diffs (+ and - lines).
-Do NOT comment on existing code that wasn't changed in this PR.
-
-PR DESCRIPTION:
-Read $ASSETS_DIR/pr_description.txt for the author's own description of the change.
-Treat this as load-bearing source material, NOT marketing copy. It often contains
-root-cause analysis, "notes for reviewers" sections pre-empting false positives,
-and codebase invariants the author is relying on.
-- If the description explicitly addresses a concern you would raise (e.g. flags a
-  choice as intentional and explains why), DO NOT raise that concern as a finding.
-- If your finding contradicts a stated invariant, verify against the code before
-  posting - the description may be correct and your finding may be a false positive.
-- If the description is empty or missing, proceed normally.
-
-EXISTING DISCUSSIONS:
-Read $ASSETS_DIR/existing_discussions_summary.txt for all existing PR comments.
-DO NOT comment on topics already covered by existing discussions (from bots, other reviewers, or the author).
-If an existing comment already addresses a concern you would raise, SKIP it entirely.
-If your finding adds NEW insight beyond what's already discussed, include it but acknowledge the existing discussion.
-```
-
-### Agents to Spawn
-
-All agents below spawn in ONE message, in parallel. The specialists carry the STANDARDS axis; one additional agent carries the SPEC axis. See Two Axes in `review-base`.
-
-#### Standards axis
-
-Spawn per the **Agent Routing Table** in `review-base`. Each agent prompt is:
-
-```
-subagent_type: <agent from the routing table>
-prompt: |
-  [Mode-specific diff content from above, scoped to that agent's files]
-
-  Focus on the "<agent> Focus" bullets from review-base.
-
-  SMELL BASELINE:
-  [Paste the full Smell Baseline table from review-base here. The sub-agent
-  has no other access to it. Both binding rules travel with it: a documented
-  repo standard overrides the baseline, and every smell is a judgement call
-  mapped to [Nice to have] or [Suggestion], NEVER [Blocker].]
-
-  [Append review-base Agent Output Format block]
-```
-
-Always spawn: security-agent, architect-agent, bug-finder-agent.
-Conditionally: frontend-agent and ux-agent (`.tsx`/`.jsx`/`.css`/`.scss`), backend-agent (backend `.ts`), devops-agent (`.tf`/`.yaml`/`Dockerfile`), ai-agent (AI-related paths).
-
-Two additions beyond the base focus lists:
-
-- architect-agent: also flag missing test coverage on critical paths (error handling, edge cases)
-- ai-agent: before flagging any model name, API version, package version, or SDK feature as invalid, verify via WebSearch
-
-#### Spec axis
-
-Skip entirely when `SPEC_SOURCE=none`.
-
-```
-subagent_type: general-purpose
-prompt: |
-  [Mode-specific diff content from above, unscoped - you see the whole change]
-
-  Commits: [git log $FIXED_POINT..HEAD --oneline output]
-
-  THE SPEC:
-  [SPEC_SOURCE contents, or its path]
-
-  Judge the diff against the spec ONLY. Do not review code quality, style,
-  architecture, or security - other agents own that axis and merging the two
-  is exactly what this separation prevents.
-
-  Report three things, quoting the spec line for each finding:
-  (a) Requirements the spec asked for that are MISSING or PARTIAL
-  (b) Behaviour in the diff that the spec did NOT ask for (scope creep)
-  (c) Requirements that look implemented but where the implementation
-      looks WRONG against what the spec describes
-
-  If the spec names domain terms, check the code uses those terms rather
-  than synonyms.
-
-  Under 400 words.
-
-  [Append review-base Agent Output Format block]
-```
-
----
-
-### Phase 4: Aggregate Results
-
-Collect findings from all spawned agents (from their Task outputs) and aggregate into a unified findings list.
-
-**CRITICAL: Use Bash (echo/jq) for all findings.json file operations** - do NOT use Write/Read tools for intermediate data files (this avoids permission prompts). Only use Write for the final report in Phase 6.
+### Phase 3: Spawn the Agents
 
 ```bash
-# Merge all agent JSON outputs into findings.json using jq
-# Example: jq -s 'add' <(echo "$SECURITY_FINDINGS") <(echo "$ARCHITECT_FINDINGS") > "$FINDINGS_FILE"
+node ~/.claude/skills/review/scripts/lint-findings.js "<REVIEW_ENV>"
+node ~/.claude/skills/review/scripts/build-agent-prompt.js "<REVIEW_ENV>" --all
 ```
 
-Keep the two axes in SEPARATE files. The Spec agent's output goes to `$ASSETS_DIR/spec-findings.json`, the specialists' merged output to `$FINDINGS_FILE`. Never merge or re-rank across them.
+[lint-findings.js](scripts/lint-findings.js) is the deterministic reviewer: it writes what the lint layer catches to `agent-lint.json`. [build-agent-prompt.js](scripts/build-agent-prompt.js) routes the changed files ([route-agents.js](scripts/route-agents.js) holds the routing table) and writes one prompt file per agent from [standards-agent.md](prompts/standards-agent.md), and from [spec-agent.md](prompts/spec-agent.md) when `spec.md` exists. It prints one line per agent: the prompt file, a tab, the agent type to spawn.
 
-**Merge same-region findings** within the Standards axis before proceeding. If multiple specialists produced findings for the same `file_path` with overlapping `code_pattern`, combine them into a single finding with merged comments (separated by `\n\n---\n\n`). A Standards finding and a Spec finding on the same line stay separate even when they touch the same code.
+Spawn every agent it printed in ONE message, in parallel, filling every field the Agent tool requires. Each prompt is the same one line:
 
-Group findings by prefix in this order, WITHIN each axis:
-1. `[Blocker]` - MUST fix before merge
-2. `[Nice to have]` - SHOULD fix
-3. `[Suggestion]` - Consider fixing
-4. `[Need to check]` - Verify/explain
-5. `[Question]` - Needs clarification
-
----
-
-### Phase 5: Post to GitHub (GITHUB MODE ONLY)
-
-Run Step C of `review-base`'s [MACHINERY.md](../review-base/MACHINERY.md) with `PREFIX_MODE=prefixed`.
-
-It resolves line numbers from `code_pattern`, deduplicates same-line findings, filters against existing PR discussions, and creates a single pending review. Skip entirely if `MODE=local`.
-
----
-
-### Phase 6: Generate Report
-
-**MANDATORY**: Generate a comprehensive `review-report.md` file.
-
-Save location:
-- LOCAL mode: `$ASSETS_DIR/review-report.md`
-- GITHUB mode: `$ASSETS_DIR/review-report.md`
-
-Use the **Write** tool to create the report file.
-
-This skill owns the review report: the only report template in the review family.
-
-The report MUST use this format:
-
-```markdown
-# Code Review Report
-
-## Review Details
-
-| Field | Value |
-|-------|-------|
-| **Mode** | Local Branch / GitHub PR |
-| **Branch** | [source] -> [target] |
-| **Title** | [PR title - GitHub mode only] |
-| **Author** | [PR author - GitHub mode only] |
-| **State** | [PR state - GitHub mode only] |
-| **URL** | [PR URL - GitHub mode only] |
-| **Files Changed** | X |
-| **Fixed Point** | [ref] ([short sha]) |
-| **Spec Source** | [path/issue, or "none available"] |
-| **Review Date** | YYYY-MM-DD |
-
-[If CONTEXT provided:]
-
-## Review Context
-
-[context text]
-
----
-
-## Summary
-
-Standards axis:
-- [Blocker]: X
-- [Nice to have]: X
-- [Suggestion]: X
-- [Need to check]: X
-- [Question]: X
-
-Spec axis: X findings [or "skipped - no spec available"]
-
-Worst issue in Standards: [one line]
-Worst issue in Spec: [one line]
-
-Do NOT pick a single worst issue across both axes. The separation exists to stop one axis masking the other.
-
-### Files Reviewed
-
-| Category | Count | Files |
-|----------|-------|-------|
-| Frontend | X | file1.tsx, file2.tsx |
-| Backend | X | service.ts |
-| DevOps | X | Dockerfile |
-
-### Agents Used
-- security-agent
-- architect-agent
-- bug-finder-agent
-- [list only agents that were spawned]
-
----
-
-## Verdict
-
-[APPROVE / REQUEST CHANGES / NEEDS DISCUSSION]
-
-**Rationale:** [Brief explanation. A Spec-axis failure alone is enough to REQUEST CHANGES even when Standards is clean.]
-
----
-
-# Standards
-
-## [Blocker] - Must fix before merge
-
----
-
-**`src/services/userService.ts`** | `return user as UserDTO`
-
-> [Blocker] Use a type guard instead of `as` casting here. This bypasses type safety -
-> if `user` doesn't match `UserDTO`, bugs will only surface at runtime.
->
-> ```typescript
-> function isUserDTO(obj: unknown): obj is UserDTO {
->   return typeof obj === 'object' && obj !== null && 'id' in obj;
-> }
-> if (!isUserDTO(user)) throw new Error('Invalid user shape');
-> return user;
-> ```
-
----
-
-## [Nice to have] - Should fix
-
-[Same format as above]
-
-## [Suggestion] - Consider fixing
-
-[Same format as above]
-
-## [Need to check] - Verify/explain
-
-[Same format as above]
-
-## [Question] - Needs clarification
-
-[Same format as above]
-
----
-
-# Spec
-
-Spec source: [path or issue reference]
-
-[If SPEC_SOURCE=none, this whole section reads: "No spec available - the Spec axis was skipped." and nothing else.]
-
-## Missing or partial
-
-- **`src/path/file.ts`** - [what the spec asked for that is not there]
-  > Spec: "[quoted spec line]"
-
-## Not asked for (scope creep)
-
-- **`src/path/file.ts`** - [behaviour in the diff the spec never requested]
-
-## Implemented but wrong
-
-- **`src/path/file.ts`** - [how the implementation diverges from what the spec describes]
-  > Spec: "[quoted spec line]"
-
----
-
-## Key Recommendations
-
-1. [Most important action item]
-2. [Second priority]
-3. [Third priority]
-
----
-
-[GITHUB mode only:]
-
-## Pending Review Created
-
-Created 1 pending review with X inline comment(s) on GitHub
-Review at: [PR URL]
-Click "Submit review" in GitHub to publish all comments.
+```text
+Read <the prompt file> in full and follow it. Return only the JSON array it asks for.
 ```
 
-**IMPORTANT**: Always end by displaying:
-1. A clickable markdown link to the report file
-2. The full absolute path for easy access
-3. Summary of findings and verdict
+An agent the host refuses because too many run at once is spawned again as soon as one finishes. Never drop one.
 
----
+### Phase 4: Collect the Findings
 
-### Phase 7: Learning Feedback Loop
+Wait until every agent has answered. Write each answer verbatim to `$ASSETS_DIR/answer-<agent>.md` with the Write tool (never through a shell command: `${...}` and backticks in a `code_pattern` would expand), then:
 
-Run the Learning Feedback Loop from `review-base`. It proposes rules for you to apply with `/improve-claude`; the review itself edits no configuration.
-
----
-
-### Phase 8: Create Follow-up TODOs
-
-If critical or high-priority issues were found, create TODO items to track resolution.
-
-#### Step 1: Identify Actionable Items
-
-From the review findings, identify:
-- `[Blocker]` issues that need code changes
-- `[Nice to have]` improvements worth tracking
-- Technical debt items for future sprints
-
-#### Step 2: Create TODOs
-
-Use TodoWrite to track each actionable item with:
-- Clear description of the fix needed
-- File and line reference
-- Status from the prefix: in_progress for `[Blocker]`, pending for the rest
-
-#### Step 3: Report TODOs Created
-
-Include in your output:
-
-```markdown
-## Follow-up TODOs Created
-
-| Priority | Description | File |
-|----------|-------------|------|
-| High | Fix SQL injection vulnerability | src/api/users.ts:45 |
-| Medium | Extract duplicate validation logic | src/services/*.ts |
-| Low | Remove unused legacy alias | utils.ts:12 |
+```bash
+node ~/.claude/skills/review/scripts/collect-findings.js "<REVIEW_ENV>"
 ```
 
-**Note:** If no actionable items found or all issues are minor style improvements, skip this phase.
+[collect-findings.js](scripts/collect-findings.js) saves each agent's `## Memory Notes` for that agent's next review of this repo ([agent-notes.js](scripts/agent-notes.js)), checks each answer against the Agent Output Format, keeps the Spec axis in `spec-findings.json`, and merges the Standards findings into `$FINDINGS_FILE`: findings on the same code become one with the worst prefix, ranked Blocker first. A `FAIL <agent>` line: spawn that agent once more and run the script again; still failing, list it as "failed" in the report.
 
----
+Then run the Voice Pass from `review-base` over `$FINDINGS_FILE` and `spec-findings.json`. A merged finding's `also` comments fold into its one comment.
 
-## Important Notes
+### Phase 5: Prepare the Pending Review (GitHub mode)
 
-- **NEVER** add "Co-authored-by" or any Claude signatures
-- **NEVER** add AI attribution to output
-- Focus on **real problems** that impact reliability, maintainability, and security
-- Reference **CLAUDE.md** standards for modularity rules
-- Only review files that are **part of the changes** (branch diff or PR diff)
-- **Think like a principal engineer**: Look for simplification, duplication, tech debt, and better approaches
-- **Flag backward compatibility code** that may no longer be needed
-- **Suggest file minimization**: Can large files be split? Can dead code be removed?
-- **Prefer simplicity**: If something can be done with less code, suggest it
+Run Step C of [MACHINERY.md](../review-base/MACHINERY.md) up to, not including, "Post the Pending Review": `prepare-pending-review.sh` builds the payload, and every posted comment is the comment text alone (`[Blocker] undefined when no code was applied` posts as `undefined when no code was applied`). Nothing is posted yet.
+
+### Phase 6: Write the Report
+
+Write `$ASSETS_DIR/review-report.content.html` and build `$ASSETS_DIR/review-report.html` from it, by [REPORT.md](REPORT.md). Then show a clickable link to the page (absolute path) and a short summary with the result.
+
+### Phase 6a: Check the Run
+
+```bash
+node ~/.claude/skills/review/scripts/check-review-run.js "<REVIEW_ENV>"
+```
+
+Each `FAIL` line says what to fix. Fix and run it again, two rounds at most. A `FAIL` still left goes into the report as a `box` headed "Run check", with the page built again, and into the chat summary.
+
+### Phase 6b: Ask to Post (GitHub mode)
+
+Skip when Phase 5 found no postable findings, or the user already said not to post ("Pending review skipped"). Otherwise ask with `ask_user`: "Post these comments to the PR as a pending review?" Options: Yes (recommended: nothing is published until you click "Submit review" in GitHub) and No.
+
+- Yes: run MACHINERY Step C's "Post the Pending Review", set the report's pending review box to the matching state (REPORT.md, Pending Review States), build the page again, and tell the user the outcome with the report link
+- No: set the box to "Pending review skipped" and build the page again
+
+### Phase 7: Learning
+
+Run the Learning Feedback Loop from `review-base`. Embedded mode: run only its Step 1 and append the candidates to the report under "Learning Candidates"; the caller runs `extract-learning` once its own work is done.
+
+### Phase 8: Follow-up TODOs
+
+Skip in embedded mode, or with nothing actionable. Otherwise add a todo per `[Blocker]` and worthwhile `[Nice to have]` (file and line, in_progress for a Blocker, pending for the rest) and show them in the Follow-up TODOs table in [REPORT.md](REPORT.md).

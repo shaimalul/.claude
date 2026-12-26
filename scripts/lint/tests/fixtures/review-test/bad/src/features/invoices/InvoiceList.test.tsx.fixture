@@ -1,0 +1,31 @@
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { InvoiceList } from './InvoiceList';
+
+describe('InvoiceList', () => {
+  let selectedId: string;
+
+  it('renders correctly', () => {
+    const { container } = render(<InvoiceList />);
+    expect(container).toMatchSnapshot();
+  });
+
+  it('selects an invoice', async () => {
+    const user = userEvent.setup();
+    act(() => {
+      render(<InvoiceList />);
+    });
+    const row = await screen.findByRole('row', { name: /INV-42/ });
+    user.click(row);
+    selectedId = row.getAttribute('data-id') ?? '';
+    expect(row).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('opens the selected invoice', async () => {
+    render(<InvoiceList initialSelection={selectedId} />);
+    const dialog = screen.queryByRole('dialog');
+    if (dialog) {
+      expect(dialog).toHaveTextContent('INV-42');
+    }
+  });
+});

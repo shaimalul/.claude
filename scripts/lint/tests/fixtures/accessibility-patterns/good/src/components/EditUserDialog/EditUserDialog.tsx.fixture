@@ -1,0 +1,36 @@
+import { useState, type FormEvent } from 'react';
+import { CloseIcon } from '../icons/CloseIcon';
+
+type EditUserDialogProps = { name: string; onSave: (name: string) => void; onClose: () => void };
+
+export const EditUserDialog = ({ name, onSave, onClose }: EditUserDialogProps) => {
+  const [value, setValue] = useState(name);
+  const error = value.trim() ? '' : 'Name is required';
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    onSave(value);
+  };
+
+  return (
+    <div role="dialog" aria-modal="true" aria-labelledby="edit-user-title">
+      <h2 id="edit-user-title">Edit user</h2>
+      <button type="button" aria-label="Close" onClick={onClose}>
+        <CloseIcon aria-hidden="true" />
+      </button>
+      <form onSubmit={handleSubmit}>
+        <label htmlFor="user-name">Name</label>
+        <input
+          id="user-name"
+          value={value}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? 'user-name-error' : undefined}
+          onChange={event => setValue(event.target.value)}
+        />
+        {error && <span id="user-name-error" role="alert">{error}</span>}
+        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="submit">Save</button>
+      </form>
+    </div>
+  );
+};

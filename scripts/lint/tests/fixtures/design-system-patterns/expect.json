@@ -1,0 +1,6 @@
+{
+  "src/components/InviteForm/InviteForm.tsx.fixture": [
+    "claude-rules/css-modules-for-components",
+    "claude-rules/prefer-design-system-component"
+  ]
+}

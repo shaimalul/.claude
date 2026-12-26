@@ -32,13 +32,21 @@ async function readStdinJson() {
 }
 
 /**
- * Log to stderr (visible to user in Claude Code)
+ * Log to stderr (visible to the user)
  */
 function log(message) {
   console.error(message);
 }
 
+/**
+ * Write a hook decision to stdout, where the host reads it as JSON
+ */
+function output(data) {
+  console.log(typeof data === 'object' ? JSON.stringify(data) : data);
+}
+
 module.exports = {
   readStdinJson,
-  log
+  log,
+  output
 };

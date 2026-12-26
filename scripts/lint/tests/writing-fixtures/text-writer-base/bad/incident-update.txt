@@ -1,0 +1,5 @@
+Great question! Here's where we are.
+**Root cause:** the export job didn't include the tenant id in the cache key — which means some users saw stale data from other tenants.
+Why it matters: this is crucial for data integrity across our multi-tenant platform.
+I'll implement a robust fix today in order to ensure it can't happen again 🚀
+Let me know if you have any questions!

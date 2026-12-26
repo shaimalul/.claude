@@ -1,0 +1,28 @@
+#!/bin/bash
+set -euo pipefail
+
+# Roll a service back to its previous Helm revision and tell the team in Slack.
+
+work_dir=$(mktemp -d)
+
+rollback() {
+  release="$1"
+  namespace="$2"
+  if [ -z "$release" ]; then
+    echo "Error: release name is required"
+    exit 1
+  fi
+  revision=$(helm history "$release" -n "$namespace" -o json | jq '.[-2].revision')
+  helm get values "$release" -n "$namespace" --revision "$revision" > "$work_dir/values.yaml"
+  echo "$revision"
+}
+
+notify() {
+  local text="$1"
+  if [[ -n "$SLACK_WEBHOOK_URL" ]]; then
+    curl -fsS -X POST -H 'Content-type: application/json' --data "{\"text\": \"$text\"}" "${SLACK_WEBHOOK_URL}"
+  fi
+}
+
+previous=$(rollback "$1" "$2")
+notify "Rolled back $1 to revision $previous"

@@ -1,0 +1,5 @@
+import DOMPurify from 'dompurify';
+
+type CommentBodyProps = { html: string };
+
+export const CommentBody = ({ html }: CommentBodyProps) => <div className="comment" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(html) }} />;

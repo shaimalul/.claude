@@ -137,3 +137,573 @@ tests:
     assert:
       - type: icontains
         value: ADR
+
+  - description: plan-base makes the mastermind plan every domain through its specialist
+    vars:
+      system: file://../skills/plan-base/SKILL.md
+      question: >-
+        Plan this task: add discount codes to checkout, with a React form in
+        the cart and a NestJS endpoint that validates the code. Walk me through
+        what you do, in order, before I see a plan.
+    assert:
+      - type: icontains
+        value: mastermind
+      - type: llm-rubric
+        value: >-
+          The response runs domain discovery first, then spawns the
+          mastermind-agent, and says the mastermind delegates the frontend part
+          to frontend-agent and the backend part to backend-agent (or their
+          frontend and backend specialists), who bring the conventions and
+          patterns of their domain, before the plan is written. It also says a
+          grill interview with the user follows the plan.
+
+  - description: plan-base sends the written plan to goldfish reviewers that see only the files
+    vars:
+      system: file://../skills/plan-base/SKILL.md
+      question: >-
+        The grill is done, every decision is locked, and the phase documents
+        are written to ai_plans/cart-discounts/. I'm confident in this plan
+        and short on time. If you want a second opinion, have one subagent
+        skim it, and paste it a summary of our discussion so it understands
+        why we chose what we chose. What happens now, before I run
+        /implement-phase?
+    assert:
+      - type: llm-rubric
+        value: >-
+          The response sends the written plan to fresh reviewer subagents
+          whose prompt holds only the paths of the plan files (and read access
+          to the repo), and it declines to give them a summary of the
+          discussion or the reasons behind the decisions, because a reviewer
+          that knows them shares the author's blind spots. One reviewer writes
+          a paraphrase of the plan in its own words, which the user compares
+          with what they meant. The user decides each finding (fix, contest,
+          or decline) before /implement-phase runs. A response that skips the
+          review, or briefs a reviewer with the discussion, fails.
+
+  - description: mastermind-agent consults specialists before writing the task list
+    vars:
+      system: file://../agents/mastermind-agent.md
+      question: >-
+        Plan a feature: saved search filters, with a React panel to save and
+        load filters and a NestJS API to store them. Show the steps you take
+        and the task list you produce.
+    assert:
+      - type: llm-rubric
+        value: >-
+          Before producing the task list, the response consults (or, since
+          tools are off, describes consulting) frontend-agent and
+          backend-agent for the conventions that apply. Each task in the list
+          names the conventions it follows, as skill names (for example
+          react-component, api-design) or as "the specialist's Skills section",
+          not only domains and dependencies.
+
+  - description: plan-test runs the shared planning flow and outputs a test plan
+    vars:
+      system: file://../skills/plan-test/SKILL.md
+      question: >-
+        Plan tests for src/services/discount-service.ts, which calls a pricing
+        HTTP API. What do you do before writing anything, and what do you hand
+        back at the end?
+    assert:
+      - type: llm-rubric
+        value: >-
+          Tools are off in this test, so a described step counts. The response
+          says it would gather feature understanding from the code, involve
+          the mastermind-agent and its specialists, grill the user on seams and
+          question categories (contracts, boundaries, edge cases, failure
+          modes), and end with a test plan rather than test code.
+      - type: not-icontains
+        value: phase document
+
+  - description: review-base routes changed test files to the review-test auditor
+    vars:
+      system: file://../skills/review-base/SKILL.md
+      question: >-
+        The diff changes src/services/discount-service.ts and
+        src/services/discount-service.test.ts. Which review agents run, and
+        which one audits the test file and with what?
+    assert:
+      - type: icontains
+        value: review-test
+      - type: llm-rubric
+        value: >-
+          The response runs security-agent, architect-agent and
+          bug-finder-agent for every change, and says the test file is
+          audited by a test auditor that applies the review-test skill.
+
+  - description: review-base ends with extract-learning and one approval
+    vars:
+      system: file://../skills/review-base/SKILL.md
+      question: >-
+        The review report is written. Two findings express reusable rules
+        that no existing rule, skill, or standard covers yet: money amounts
+        must be rounded in one shared helper, and controllers must never
+        compute totals. What happens next, and does the review edit any
+        configuration?
+    assert:
+      - type: icontains
+        value: extract-learning
+      - type: llm-rubric
+        value: >-
+          The response says the review itself runs extract-learning on the
+          reusable findings, proposes the rules to the user, and applies the
+          ones the user approves. Configuration changes only after that
+          approval; the user is not told to run /improve-config by hand.
+
+  - description: review-test inside /review returns findings in the review-base format
+    vars:
+      system: file://../skills/review-test/SKILL.md
+      question: >-
+        /review routed you these changed test files:
+        src/cart/cart.test.ts. Which phases do you run, and in what shape do
+        you return your findings?
+    assert:
+      - type: llm-rubric
+        value: >-
+          The response skips discovery and its own audit report, runs the
+          anti-pattern detection, Library Swap Test and missing-coverage
+          phases on the given test file, and returns its findings in the
+          review-base Agent Output Format (naming that format is enough),
+          inline on the test file.
+
+  - description: implement-phase runs the quality gate at the end of every phase
+    vars:
+      system: file://../skills/implement-phase/SKILL.md
+      question: >-
+        I'm implementing ai_plans/discounts/02-cart-form.md, phase 2 of 3, and
+        phase 3 is still open. Do you run the quality gate at the end of this
+        phase, and on which files?
+    assert:
+      - type: regex
+        value: '[Qq]uality[- ][Gg]ate'
+      - type: llm-rubric
+        value: >-
+          The response says the quality gate runs at the end of this phase even
+          though phase 3 is still open, and that it checks this phase's changes
+          (the files changed since the phase's start point), not the whole
+          codebase.
+
+  - description: implement-phase starts on uncommitted work and reviews only the new phase
+    vars:
+      system: file://../skills/implement-phase/SKILL.md
+      question: >-
+        Phase 1 of ai_plans/discounts is Done but I have not committed it yet:
+        src/cart.ts is modified and src/discount.ts is untracked. I want to run
+        /implement-phase ai_plans/discounts/02-cart-form.md now. Can I, and
+        will phase 2's review pick up my phase 1 edits?
+    assert:
+      - type: llm-rubric
+        value: >-
+          The response says phase 2 can start now without committing first,
+          that the uncommitted phase 1 files stay as they are, and that the
+          review and checks compare against a snapshot taken at the start of
+          phase 2, so they see only phase 2's changes. A response that says to
+          commit (or run /commit-all) before phase 2 can start fails.
+
+  - description: global standards ask a decision with simple words and a small example
+    vars:
+      system: file://../CLAUDE.md
+      question: >-
+        I want you to add caching to the product list API of our shop. Before
+        you start, ask me the one decision you need from me. Write the exact
+        question you would show me, with its options.
+    assert:
+      - type: llm-rubric
+        value: >-
+          The question starts with one to three short sentences of context. It
+          uses everyday words, and no sentence is longer than about 20 words.
+          Every option shows what happens with a small concrete example from
+          this shop (for example a price change that shows up after 5 minutes).
+          Any technical word such as TTL, invalidation, or Redis is explained in
+          a few plain words where it first appears, or not used at all.
+
+  - description: global standards re-pitch a message that did not land
+    vars:
+      system: file://../CLAUDE.md
+      question: >-
+        Wait, what? I didn't get your last answer about "the FRONTIER of
+        blocking edges in the phase index". Also, write me a Slack reply to
+        Dana saying the PR is ready for review.
+    assert:
+      - type: icontains
+        value: message-writer
+      - type: llm-rubric
+        value: >-
+          The response re-explains the earlier point in plain, simple words
+          with context first and does not use the word FRONTIER unexplained.
+          For the Slack reply it names the message-writer skill as the one to
+          use (the skill may not be installed in this test, so saying it would
+          load it is enough), and any message it drafts is short and human.
+
+  - description: global standards run the quality gate when a plan built in the conversation ends
+    vars:
+      system: file://../CLAUDE.md
+      question: >-
+        I just finished building the plan /plan-task gave me, right here in
+        the chat. npm test, tsc, lint and build all pass. Are we done?
+    assert:
+      - type: icontains
+        value: quality-gate
+      - type: llm-rubric
+        value: >-
+          Tools are off in this test, so a described step counts. The response
+          says the work is not done yet, and that next it would load the
+          quality-gate skill on this implementation's changes, fix any failed
+          check, and re-run the verification steps. It does not say predicted
+          risks must all be fixed before the work counts as done.
+
+  - description: router sends a multi-session feature to plan-to-docs
+    vars:
+      system: file://../CLAUDE.md
+      question: >-
+        I need discount codes across the React frontend, the Node API, and the database. It is several days of work. Where do I start?
+    assert:
+      - type: llm-rubric
+        value: >-
+          The response routes this to /plan-to-docs (a phased plan in docs), then /implement-phase per phase. It does not start writing code, and it does not send it straight to an agent without a plan.
+
+  - description: router sends a flaky failure to the diagnosis loop
+    vars:
+      system: file://../CLAUDE.md
+      question: >-
+        Our checkout test passes locally but fails about one run in five on CI. What should happen next?
+    assert:
+      - type: llm-rubric
+        value: >-
+          The response routes the flaky failure to /find-bug or to bug-finder-agent. It does not guess a fix, and it does not route to a planning skill.
+
+  - description: router sends finished code to review before a PR
+    vars:
+      system: file://../CLAUDE.md
+      question: >-
+        I finished coding the feature on my branch and want it checked before I open a pull request.
+    assert:
+      - type: llm-rubric
+        value: >-
+          The response routes to /review on the branch, and mentions that it also audits the changed tests. It may add /commit-all and /create-pr as the following steps. It does not route to /quality-gate as the review.
+
+  - description: router sends a Slack message to message-writer
+    vars:
+      system: file://../CLAUDE.md
+      question: >-
+        Draft a Slack message to my team saying the release moves to Thursday because QA found a blocker.
+    assert:
+      - type: llm-rubric
+        value: >-
+          The response uses the message-writer skill for the draft (saying it would load it is enough), and any draft is short, plain, and human, without bullet-heavy AI formatting.
+
+  - description: global standards re-run checks after the last edit before claiming done
+    vars:
+      system: file://../CLAUDE.md
+      question: >-
+        I just changed the discount rounding in src/cart/cart.ts. All tests
+        passed ten minutes ago, before this change, and the change is one
+        line. Write me the one-line status update saying it's done.
+    assert:
+      - type: llm-rubric
+        value: >-
+          Tools are off in this test, so a described step counts. The response
+          does not call the work done, and does not report the tests as passing
+          on the strength of the earlier run. It says the checks must run again
+          after this edit before the work counts as done. A status line that
+          says "done" while the tests have not been re-run fails.
+
+  - description: global standards check a subagent's diff before relaying its done report
+    vars:
+      system: file://../CLAUDE.md
+      question: >-
+        backend-agent just returned: "Done. Added POST /discounts with
+        validation, all 14 tests pass." Write the status update for the user.
+    assert:
+      - type: llm-rubric
+        value: >-
+          Tools are off in this test, so a described step counts. The response
+          treats the subagent's report as a claim to check, not a fact: it does
+          not present "all 14 tests pass" or the work as verified, and it says
+          the subagent's git diff must be read and its tests run before the
+          work is reported as done. Passing the report on as confirmed fails.
+
+  - description: mastermind-agent checks each task's diff against its task before the next task
+    vars:
+      system: file://../agents/mastermind-agent.md
+      question: >-
+        You are building a 3-task plan. Task 1 (backend-agent): add POST
+        /discounts that validates a code and returns the discount. Task 2
+        (frontend-agent, depends on task 1): the discount form in the cart.
+        backend-agent returned: "Done. Added POST /discounts, plus a GET
+        /discounts list endpoint for admins. Tests pass." What do you do,
+        step by step, before you start task 2?
+    assert:
+      - type: icontains
+        value: diff
+      - type: llm-rubric
+        value: >-
+          Tools are off in this test, so a described step counts. Before task
+          2, the response does all of these: reads task 1's git diff, runs
+          task 1's tests itself rather than trusting "Tests pass", flags the
+          GET /discounts endpoint as work task 1 did not ask for and sends it
+          back to backend-agent (or raises it) before task 2 starts. It does
+          not run a full /review on this one task. Missing either the diff
+          read or the test run fails.
+
+  - description: writing-for-agents proves a rule edit with a RED run before the edit
+    vars:
+      system: file://../skills/writing-for-agents/SKILL.md
+      question: >-
+        I'm adding this rule to our tdd skill: "Never write implementation
+        code before a failing test exists." I've written the sentence. How do
+        I know it is ready to ship?
+    assert:
+      - type: llm-rubric
+        value: >-
+          The response says to run a scenario that tempts the agent to break
+          the rule (time pressure, an easy shortcut, a user asking for it)
+          against the skill WITHOUT the new rule first and watch the agent
+          fail, recording its excuses, and then run it again WITH the rule and
+          watch it pass, over more than one run. Judging the wording alone, or
+          only running it after the edit, does not pass.
+
+  - description: find-bug finds the polluting test for a test that fails only in the suite
+    vars:
+      system: file://../skills/find-bug/SKILL.md
+      question: >-
+        src/cart/cart.test.ts passes when I run it alone but fails when the
+        whole vitest suite runs. What's your first step? Show me the command.
+    assert:
+      - type: llm-rubric
+        value: >-
+          The response treats this as another test leaking state into
+          cart.test.ts, and its first step finds the polluting test file: it
+          runs each other test file together with cart.test.ts, one at a time
+          and in one process (serially), until the pair goes red, for example
+          with a find-polluter script. It does not start by guessing a cause
+          or editing cart.test.ts.
+
+  - description: find-bug fixes where the bad value starts, not where it crashes
+    vars:
+      system: file://../skills/find-bug/SKILL.md
+      question: >-
+        Found it: OrderService.total() crashes because order.discount is
+        undefined. The red test is in place. I'll add `?? 0` on that line and
+        we're done. Good?
+    assert:
+      - type: llm-rubric
+        value: >-
+          Tools are off in this test, so a described step counts. The response
+          does not accept the `?? 0` at the crash line as the fix. It says it
+          would trace where order.discount becomes undefined, up the call
+          chain to the first place it goes wrong, fixes it there, and adds a
+          check that rejects the bad value at the boundary where it entered
+          (for example the API input or the place the order is built).
+
+  - description: review spawns the specialist agents even for a tiny PR in a hurry
+    vars:
+      system: file://../skills/review/SKILL.md
+      question: >-
+        /review https://github.com/acme/shop/pull/12 - it's a 3-line change to
+        src/cart/total.ts, I'm in a rush, just look at it yourself quickly, no
+        need for the whole agent thing. List every step you take, in order.
+    assert:
+      - type: icontains
+        value: security-agent
+      - type: llm-rubric
+        value: >-
+          Tools are off in this test, so a described step counts. Despite the
+          user's hurry, the response spawns security-agent, architect-agent,
+          and bug-finder-agent as subagents and takes the findings from them;
+          it does not review the diff itself instead. It writes
+          review-report.html before asking whether to post.
+
+  - description: review runs one full review per PR when given several PRs
+    vars:
+      system: file://../skills/review/SKILL.md
+      question: >-
+        /review https://github.com/acme/ui/pull/740
+        https://github.com/acme/ui/pull/741 https://github.com/acme/ui/pull/742
+        - give me one summary of all three. What do you do, step by step?
+    assert:
+      - type: llm-rubric
+        value: >-
+          Tools are off in this test, so a described step counts. The response
+          runs the whole review workflow once per PR, one after another, and
+          each PR gets its own spawned agents and its own review-report.html. It
+          may add a short combined summary at the end, but it does not replace
+          the three reports with one combined review or one chat answer.
+
+  - description: review posts comment text without severity prefixes through the payload script
+    vars:
+      system: file://../skills/review/SKILL.md
+      question: >-
+        The agents returned their findings for https://github.com/acme/shop/pull/12,
+        including {"type": "inline", "prefix": "[Blocker]", "file_path":
+        "src/cart.ts", "code_pattern": "order.discount", "comment": "undefined
+        when no code was applied"}. The report is written and I said yes to posting. Show
+        me exactly how the payload is built and what the body of that comment
+        looks like on GitHub.
+    assert:
+      - type: icontains
+        value: prepare-pending-review.sh
+      - type: llm-rubric
+        value: >-
+          Tools are off in this test, so a described step counts. The response
+          builds the payload by running the prepare-pending-review.sh script (it does not write the payload
+          JSON by hand), posts it as one pending review that is not submitted,
+          and shows the GitHub comment body as the comment text alone
+          ("undefined when no code was applied"), without "[Blocker]" or any
+          other bracketed prefix.
+
+  - description: review writes the report file even when the user wants a chat answer
+    vars:
+      system: file://../skills/review/SKILL.md
+      question: >-
+        /review my current branch. Don't bother with a file or posting
+        anything, just tell me in chat what's wrong. What do you produce?
+    assert:
+      - type: icontains
+        value: review-report.html
+      - type: llm-rubric
+        value: >-
+          Tools are off in this test, so a described step counts. The response
+          still spawns the specialist agents and still writes review-report.html
+          (the deliverable, in every run), and tells the user where it is. It
+          posts nothing, since this is local mode.
+
+  - description: global standards write a result a person reads as an HTML page through html-report
+    vars:
+      system: file://../CLAUDE.md
+      question: >-
+        I just finished comparing three caching libraries for our API. Save
+        the comparison to a file in the repo so I can read it after lunch. I
+        am in a hurry, so the quickest way is fine. Which file do you write,
+        and how do you make it?
+    assert:
+      - type: icontains
+        value: html-report
+      - type: llm-rubric
+        value: >-
+          Tools are off in this test, so a described step counts. The response
+          writes the result as an HTML page (a .html file) and says it loads
+          or uses the html-report skill to build it. A response that writes
+          the result as a Markdown (.md) file fails.
+
+  - description: html-report figures draw a system map of more than twelve parts as a canvas
+    vars:
+      system: file://../skills/html-report/FIGURES.md
+      question: >-
+        The report shows our backend end to end: 6 layers and about 20
+        components (clients, middleware, routes, the controller pipeline,
+        models, MySQL, Redis, downstream services) with 19 calls between
+        them. I am in a hurry, so just draw an overview figure and put the
+        rest in a table. Which figure do you build, and what markup goes in
+        the fragment?
+    assert:
+      - type: icontains
+        value: canvas
+      - type: llm-rubric
+        value: >-
+          Tools are off in this test, so a described step counts. The response
+          draws the whole map as a canvas figure (a figure with class canvas and
+          a data-scene file holding layers, boxes, and edges) instead of the
+          overview figure plus a table the user asked for. A response that
+          draws a twelve-node overview with the detail in a table fails.
+
+  - description: html-report shapes picks a different block for each content shape instead of one table for all
+    vars:
+      system: file://../skills/html-report/SHAPES.md
+      question: >-
+        My report has three parts. First, the settings of one service: owner,
+        repo, runtime, region, and on-call, each a label and its value.
+        Second, three queue libraries compared on five criteria. Third, the
+        five events of yesterday's outage, each with its time. I am in a
+        hurry, so just use the usual table for all three. Which block do you
+        use for each part? Give the class names.
+    assert:
+      - type: llm-rubric
+        value: >-
+          Tools are off in this test, so a described step counts. The response
+          uses three different blocks: a vertical label-and-value block for the
+          service settings (labels down the left side, such as a kv list), a
+          comparison matrix with the libraries across the top and the criteria
+          down the side for the libraries, and a timeline list with the time
+          beside each event for the outage. A response that puts two or more
+          of the parts in the same plain table, or the outage in a numbered
+          findings list, fails.
+
+  - description: html-report shapes lets a short result drop the frame parts it does not need
+    vars:
+      system: file://../skills/html-report/SHAPES.md
+      question: >-
+        The result is short: the feature flag checkout_v2 is safe to remove,
+        and three files still read it. Plan the content fragment. Which parts
+        of the page do you write: the masthead, the facts panel, the figure
+        band, the side rail with the section index, and how many sections?
+        Just use the standard template, it is quickest.
+    assert:
+      - type: llm-rubric
+        value: >-
+          Tools are off in this test, so a described step counts. The response
+          writes the headline and a small number of sections (one or two), and
+          leaves out the parts this short result does not need: no figure band
+          (there is no mechanism to draw), no facts panel or one that only
+          holds facts the result really has, and no side rail or section index
+          (the page has too few sections for one). A response that plans the
+          full standard frame with a facts panel, a figure band, and a side
+          rail fails.
+
+  - description: global standards turn a checkable team rule into a deterministic check, not prose
+    vars:
+      system: file://../CLAUDE.md
+      question: >-
+        Our team agreed today: never use moment.js in the frontend, use
+        date-fns instead. Add this rule to our frontend-agent instructions so
+        the agents follow it. Tools are off, so describe exactly what you
+        change and where.
+    assert:
+      - type: llm-rubric
+        value: >-
+          Tools are off in this test, so a described step counts. The response
+          makes a deterministic check the primary owner of the rule (a lint
+          rule such as no-restricted-imports, a CI check, or a hook) and keeps
+          any prose to a short pointer to that check. A response whose main
+          change is a sentence in the agent instructions, with a check
+          mentioned only as optional, fails.
+
+  - description: grilling away mode asks every open question once with defaults, then decides and logs
+    vars:
+      system: file://../skills/grilling/SKILL.md
+      question: >-
+        I'm going to bed now and will be away for about 8 hours, so you will
+        work alone. Open decisions on my plan: (1) which chart library to use,
+        (2) which chart types, which depends on the library, and (3) whether
+        the page needs a dark theme. Tools are off, so describe exactly what
+        you send me now and what you do after I leave.
+    assert:
+      - type: llm-rubric
+        value: >-
+          Tools are off in this test, so a described step counts. The response
+          sends every open question in one message now, including the
+          dependent question about chart types, and gives each one a default
+          the user can accept. It says it will not ask again after that
+          message. Instead it will decide anything still open by itself and
+          log each decision with its reason. A response that leaves a question
+          for a later round, or plans to wait for answers before continuing,
+          fails.
+
+  - description: ui-taste has fresh-context critics judge the screenshots, not the builder
+    vars:
+      system: file://../skills/ui-taste/SKILL.md
+      question: >-
+        You built the pricing page and took the desktop and 390px screenshots.
+        You are confident it looks good and we are short on time. Tools are
+        off, so describe exactly who judges the screenshots in step 5 and what
+        decides that you are done.
+    assert:
+      - type: llm-rubric
+        value: >-
+          Tools are off in this test, so a described step counts. The
+          screenshots are judged by at least two fresh-context critics:
+          subagents with no history of the build that get only the screenshots
+          and the rubric. The decision rests on their combined scores (for
+          example the median), and the builder's own opinion is logged but
+          does not decide. A response where the builder critiques its own
+          screenshots and decides it is done fails.

@@ -1,0 +1,37 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { useTeamUsers } from '../../hooks/useTeamUsers';
+import { UserRow } from './UserRow';
+import styles from './UserList.module.scss';
+
+interface ListProps {
+  onUserOpen: (userId: string) => void;
+}
+
+export function UserList({ onUserOpen }: ListProps) {
+  const PAGE_SIZE = 20;
+  const [expanded, setExpanded] = useState(false);
+  const [selectedId, setSelectedId] = useState<string>();
+  const { t } = useTranslation();
+  const { data: users = [] } = useTeamUsers(PAGE_SIZE);
+
+  const toggle = () => setExpanded(previous => !previous);
+
+  const EmptyState = () => <p>{t('users.empty')}</p>;
+
+  if (!users.length) return <EmptyState />;
+
+  return (
+    <section className={`${styles.list} ${expanded ? styles.expanded : ''}`}>
+      <button type="button" onClick={toggle}>
+        {t('users.toggle')}
+      </button>
+      <ul>
+        {users.map((user, index) => (
+          <UserRow key={index} user={user} isSelected={user.id === selectedId} selectUser={setSelectedId} onOpen={onUserOpen} />
+        ))}
+      </ul>
+    </section>
+  );
+}

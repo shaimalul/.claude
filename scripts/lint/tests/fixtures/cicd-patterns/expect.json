@@ -1,0 +1,6 @@
+{
+  ".github/workflows/deploy.yml.fixture": [
+    "ci/no-write-all", "ci/timeout-minutes", "ci/node-version-file", "ci/no-npm-install", "ci/no-run-injection",
+    "ci/pinned-actions", "ci/oidc"
+  ]
+}

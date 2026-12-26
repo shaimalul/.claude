@@ -1,0 +1,59 @@
+terraform {
+  backend "s3" {}
+
+  required_providers {
+    aws = {
+      source = "hashicorp/aws"
+    }
+  }
+}
+
+provider "aws" {
+  region = var.region
+}
+
+variable "region" {
+  type = string
+}
+
+variable "env_name" {
+  default = "dev"
+}
+
+locals {
+  global_tags = {
+    env        = var.env_name
+    project    = "orders"
+    created_by = "Terraform"
+  }
+}
+
+module "orders_queue" {
+  source = "terraform-aws-modules/sqs/aws"
+
+  name                      = "orders-${var.env_name}"
+  message_retention_seconds = 1209600
+  create_dlq                = true
+}
+
+resource "aws_cloudwatch_metric_alarm" "dlq_depth" {
+  alarm_name          = "orders-${var.env_name}-dlq-depth"
+  namespace           = "AWS/SQS"
+  metric_name         = "ApproximateNumberOfMessagesVisible"
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = 0
+  evaluation_periods  = 1
+  period              = 300
+  statistic           = "Maximum"
+  dimensions = {
+    QueueName = module.orders_queue.dead_letter_queue_name
+  }
+
+  tags = {
+    Name = "orders-${var.env_name}-dlq-depth"
+  }
+}
+
+output "orders_queue" {
+  value = module.orders_queue
+}

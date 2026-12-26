@@ -1,0 +1,49 @@
+/* The static grids: the overview's architecture and the Paths table. Plain tables, so they print, read at any width, and never move */
+.pm-arch-scroll { overflow-x: auto; }
+.pm-arch { inline-size: 100%; min-inline-size: 48rem; border-collapse: collapse; table-layout: fixed; font-size: var(--mantine-font-size-sm); font-variant-numeric: tabular-nums; }
+.pm-arch th, .pm-arch td { text-align: start; vertical-align: top; padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm); border-block-end: var(--pm-hairline) solid var(--pm-rule); }
+.pm-arch thead th, .pm-arch thead td { position: sticky; inset-block-start: 0; z-index: var(--mantine-z-index-app); background: var(--pm-surface); padding-block: var(--mantine-spacing-sm); }
+.pm-arch thead td { inline-size: 11rem; }
+.pm-arch-head { display: inline-flex; align-items: baseline; gap: var(--mantine-spacing-xs); font-size: var(--mantine-font-size-sm); font-weight: 600; color: var(--pm-ink); cursor: help; }
+.pm-arch-row { cursor: pointer; }
+.pm-arch-row > * { transition: opacity var(--pm-fade) ease-out, background-color var(--pm-fade) ease-out; }
+.pm-arch-rowname { display: flex; align-items: center; gap: var(--mantine-spacing-xs); inline-size: 100%; font-size: var(--mantine-font-size-sm); font-weight: 600; color: var(--pm-ink); text-align: start; }
+.pm-arch-picked .pm-arch-rowname { color: var(--pm-accent); }
+.pm-arch-lit { background: var(--pm-accent-tint); }
+.pm-arch-dim { opacity: var(--pm-dim); }
+.pm-arch-cell { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pm-line); min-inline-size: 0; }
+.pm-arch-item, .pm-path-item { font-family: var(--pm-mono); font-size: var(--mantine-font-size-xs); text-align: start; }
+.pm-arch-item { display: block; max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-path-item { overflow-wrap: anywhere; }
+.pm-arch-item:disabled { cursor: inherit; }
+.pm-arch-item-lit, .pm-path-item-lit { color: var(--pm-accent); font-weight: 600; }
+.pm-arch-count { font-size: var(--mantine-font-size-xs); font-weight: 600; }
+.pm-arch-more { font-size: var(--mantine-font-size-xs); color: var(--pm-muted); }
+@media (hover: hover) and (pointer: fine) {
+  .pm-arch-row:hover > * { background: var(--pm-raised); }
+  .pm-arch-row:hover .pm-hit-chev { color: var(--pm-ink); }
+}
+
+.pm-mark { display: inline-flex; align-items: center; gap: var(--pm-line); font-family: var(--pm-mono); font-size: var(--mantine-font-size-xs); color: var(--pm-muted); }
+.pm-mark-risk { color: var(--pm-risk); }
+.pm-mark-warn { color: var(--pm-ink); }
+.pm-lit-bar { display: flex; align-items: center; gap: var(--mantine-spacing-sm); font-size: var(--mantine-font-size-sm); color: var(--pm-accent); }
+
+.pm-paths { min-inline-size: 56rem; }
+.pm-path-entry { display: flex; align-items: baseline; gap: var(--mantine-spacing-xs); }
+.pm-path-row-lit td { background: var(--pm-accent-tint); }
+.pm-path-group th { padding-block-start: var(--mantine-spacing-md); font-size: var(--mantine-font-size-sm); font-weight: 600; color: var(--pm-muted); }
+
+.pm-broad { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mantine-spacing-xs) var(--mantine-spacing-md); margin: 0; font-size: var(--mantine-font-size-sm); }
+.pm-broad-label { color: var(--pm-muted); }
+.pm-broad-item { font-family: inherit; font-size: var(--mantine-font-size-sm); gap: var(--mantine-spacing-xs); }
+@media (hover: hover) and (pointer: fine) { .pm-broad-item:hover { text-decoration: underline; text-underline-offset: 0.2em; } }
+.pm-arch-item:disabled { color: var(--pm-ink); text-decoration: none; }
+
+/* heat: one tinted number per cell, the worst finding's color; empty cells stay quiet */
+.pm-heat { display: flex; align-items: center; gap: var(--mantine-spacing-sm); }
+.pm-heat-n { font-size: var(--mantine-font-size-lg); font-weight: 600; font-variant-numeric: tabular-nums; }
+.pm-heat-risk { color: var(--pm-risk); }
+.pm-heat-warn { color: var(--pm-ink); }
+.pm-heat-info { color: var(--pm-muted); }
+.pm-heat-none { display: none; }

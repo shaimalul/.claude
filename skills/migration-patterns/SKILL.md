@@ -1,82 +1,42 @@
 ---
 name: migration-patterns
-description: General patterns for migrating systems between technologies including automation, validation, and incremental cutover strategies.
+description: Automation, validation, and incremental cutover for moving a system between technologies. Use when planning or running a migration, a port, or an expand-contract change.
 user-invocable: false
 ---
 
 # Migration Patterns
 
-Reusable patterns for migrating from one technology stack to another (e.g., REST to GraphQL, monolith to microservices).
+How to move a system from one technology to another (REST to GraphQL, a monolith screen into a micro-frontend, one library to another) without a big bang. The coexistence window is decoherence per `coherence`: keep it short, owned, and finished.
 
 ## Write Code That Writes Code
 
-For large migrations (> ~5 files), build automated transformation pipelines rather than translating manually. For small migrations (< ~5 files), manual translation is acceptable if validation is still automated:
+Past about 5 files, build a transformation script instead of translating by hand; below that, hand translation is fine if the validation is still automated.
 
-- Parse the source system's format to build a mapping (source concept -> target concept)
-- Write migration scripts that generate the target artifacts programmatically
-- Preserve original intent (comments, business logic) over syntactic purity
-- Dry-run mode as a first-class feature (preview output without writing)
-
-Example dry-run pattern:
-```bash
-# Preview what would be generated without writing files
-./migrate.py --dry-run --source ./rest_schemas/ --target ./graphql_schema/
-# Output:
-#   [DRY RUN] Would create: graphql_schema/customers.graphql
-#   [DRY RUN] Would create: graphql_schema/leads.graphql
-#   [DRY RUN] 2 files would be created, 0 skipped
-```
-
-Migration scripts are themselves software: decompose into modules (config, parser, transformer, validator, processor), each independently testable.
+- Parse the source into a mapping (source concept to target concept), then generate the target from it
+- Preserve intent (comments, business rules) over syntactic purity
+- Dry run is a first-class mode: it prints what it would create or skip and writes nothing
+- The script is software: tested, kept in the repo as the record of how the migration was done
 
 ## Strangler Fig Over Big Bang
 
-Migrate incrementally when possible; old and new systems coexist during transition:
-
-- Read from production (old system), write to new system
-- Validate equivalence before cutover
-- Keep rollback path available until confidence is established
-- Cut over one domain/module at a time, not everything at once
+- Old and new coexist; cut over one domain or module at a time, behind a flag where users see it
+- Validate equivalence before each cutover, and keep the rollback path until confidence is established
+- The migration is done when the old path is DELETED. One open transition per concern at a time
 
 ## Automated Results Validation
 
 NEVER rely on manual spot-checks. Automate comparison between old and new systems:
 
-- Run both systems on the same inputs and diff the outputs
-- Coverage check: every source artifact has a corresponding target artifact
-- Dependency check: references between migrated artifacts are consistent
-- Divergence detection: flag where source and target differ, distinguish intentional vs accidental differences
-- Build regression tests from production data to catch drift after migration
-- Aggregate validation for data pipelines:
-  - Row count comparison between old and new system outputs
-  - Checksum/hash validation on key columns to detect data corruption
-  - Aggregate metric checks (SUM, AVG, MIN, MAX) on numeric fields to catch transformation errors
+- Run both on the same inputs and diff the outputs; the diff tool names intentional differences so only accidental ones fail
+- Coverage: every source artifact has a target artifact, and references between migrated artifacts resolve
+- Data pipelines: row counts, checksums on key columns, and aggregates (SUM, AVG, MIN, MAX) on numeric fields
+- Regression tests built from production data catch drift after the cutover
 
 ## Environment Parity
 
-Parameterize environment-specific values (connection strings, schemas, paths):
-
-- Generate environment variants from a single base template, not hand-crafted copies
-- Default to safe/staging when parameters are missing
+- Generate environment variants from one parameterized template, not hand-made copies; default to staging when a parameter is missing
 - NEVER hardcode environment names in migrated artifacts
 
-## Migration Commit Strategy
+## Commits
 
-Separate concerns in version control:
-
-- Migration output (generated artifacts) in its own commit(s)
-- Migration tooling (scripts) in separate commits
-- CI/CD and deployment config in separate commits
-- Tag/release only after CI validates
-- Keep migration scripts in the repo as documentation of how the migration was done
-
-## Quick Reference
-
-| Principle | Rule |
-|-----------|------|
-| Automation | Automate for large migrations (> ~5 files); manual OK for small ones |
-| Validation | Automate old-vs-new comparison, NEVER rely on spot-checks |
-| Incremental | Strangler fig pattern - coexist, validate, cut over |
-| Environment | Parameterize everything, generate variants from templates |
-| Commits | Separate output, tooling, and CI/CD in version control |
-| Preservation | Keep migration scripts as documentation |
+Generated output, the migration tooling, and CI or deploy config go in separate commits, so each can be reviewed and reverted alone. Tag or release only after CI validates.

@@ -1,0 +1,67 @@
+import { useEffect, useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { useAnalytics } from '../../hooks/useAnalytics';
+import type { Filter } from '../../types/filter';
+
+interface FilterPanelProps {
+  projectId: string;
+  filters: Filter[];
+  onApply: (filters: Filter[]) => void;
+  onClose: () => void;
+}
+
+export function FilterPanel({ projectId, filters, onApply, onClose }: FilterPanelProps) {
+  const { t } = useTranslation();
+  const { trackPanelOpen } = useAnalytics();
+  const queryId = useId();
+  const [activeFilters, setActiveFilters] = useState<Filter[]>([]);
+  const [query, setQuery] = useState('');
+  const [visibleCount, setVisibleCount] = useState(0);
+
+  useEffect(() => {
+    setVisibleCount(filters.length);
+  }, [filters]);
+
+  useEffect(() => {
+    setQuery('');
+    setActiveFilters([]);
+  }, [projectId]);
+
+  useEffect(() => {
+    trackPanelOpen(projectId);
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!filters.length) setActiveFilters([]);
+  });
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
+  const handleToggle = (filter: Filter) => {
+    setActiveFilters([...activeFilters, filter]);
+    onApply(activeFilters);
+  };
+
+  return (
+    <section aria-label={t('filters.title')}>
+      <label htmlFor={queryId}>{t('filters.search')}</label>
+      <input id={queryId} value={query} onChange={event => setQuery(event.target.value)} />
+      <p>{t('filters.count', { count: visibleCount })}</p>
+      <ul>
+        {filters.map(filter => (
+          <li key={filter.id}>
+            <button type="button" onClick={() => handleToggle(filter)}>
+              {filter.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

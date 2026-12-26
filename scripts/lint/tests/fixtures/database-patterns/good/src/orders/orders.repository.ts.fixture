@@ -1,0 +1,25 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Repository } from 'typeorm';
+import { Order } from './order.entity';
+
+const RECENT_LIMIT = 50;
+
+@Injectable()
+export class OrdersRepository {
+  constructor(
+    @InjectRepository(Order) private readonly orders: Repository<Order>,
+    private readonly dataSource: DataSource,
+  ) {}
+
+  async findWithItems(customerId: string): Promise<Order[]> {
+    return this.orders.find({ where: { customerId }, relations: { items: true } });
+  }
+
+  async findRecent(sectionId: number): Promise<Order[]> {
+    return this.dataSource.query(
+      'SELECT id, customer_id, total, created_at FROM orders WHERE section_id = $1 ORDER BY created_at DESC LIMIT $2',
+      [sectionId, RECENT_LIMIT],
+    );
+  }
+}

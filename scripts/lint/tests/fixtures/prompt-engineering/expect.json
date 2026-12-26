@@ -1,0 +1,3 @@
+{
+  "src/ai/ticket-classifier.prompt.ts.fixture": ["claude-rules/fence-prompt-input"]
+}

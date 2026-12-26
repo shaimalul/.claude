@@ -1,0 +1,7 @@
+{
+  "src/ai/support-chat.service.ts.fixture": [
+    "claude-rules/llm-request-limits",
+    "claude-rules/no-hardcoded-model",
+    "claude-rules/validate-tool-arguments"
+  ]
+}

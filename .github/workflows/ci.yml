@@ -18,9 +18,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # The lint step compares the PR with its base branch
+          fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -28,6 +31,12 @@ jobs:
       - run: npm ci
 
       - run: npm test
+
+      - name: Lint what the PR changed
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node scripts/lint/cli.js --changed="origin/$BASE_REF"
 
   eval:
     name: Skill and agent evals (report-only)
@@ -39,15 +48,17 @@ jobs:
       # Secrets cannot appear in an `if:`; expose only whether one exists. Fork PRs never receive it.
       HAS_KEY: ${{ secrets.OPENROUTER_API_KEY != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: dorny/paths-filter@v3
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
         id: changes
         with:
           filters: |
             evals:
               - 'skills/**'
               - 'agents/**'
+              - 'rules/**'
+              - 'CLAUDE.md'
               - 'evals/**'
               - 'package.json'
 
@@ -64,7 +75,7 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: steps.gate.outputs.run == 'true'
         with:
           node-version-file: .nvmrc
@@ -72,25 +83,37 @@ jobs:
 
       - name: Restore promptfoo cache
         if: steps.gate.outputs.run == 'true'
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ~/.cache/promptfoo
           key: ${{ runner.os }}-promptfoo-${{ hashFiles('evals/**') }}
           restore-keys: |
             ${{ runner.os }}-promptfoo-
 
+      # Installs run without the secret, so no dependency's install script can read it
+      - name: Install
+        if: steps.gate.outputs.run == 'true'
+        run: npm ci
+
       - name: Run evals
         if: steps.gate.outputs.run == 'true'
         env:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
-          npm ci
-          npm run eval -- --no-progress-bar --output evals/results.json
+          # promptfoo exits non-zero on any failed case; the pass-rate check decides instead
+          npm run eval -- --no-progress-bar --output evals/results.json || true
+          npm run eval -- --no-progress-bar --filter-failing evals/results.json --output evals/retry.json || true
+
+      - name: Check the eval pass rate
+        if: steps.gate.outputs.run == 'true'
+        run: node evals/check-pass-rate.js evals/results.json evals/retry.json
 
       - name: Upload eval results
         if: always() && steps.gate.outputs.run == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: eval-results
-          path: evals/results.json
+          path: |
+            evals/results.json
+            evals/retry.json
           if-no-files-found: ignore

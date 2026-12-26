@@ -1,0 +1,29 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { StatusCodes } from 'http-status-codes';
+import { orderService } from '../services/orderService';
+import { validate } from '../middleware/validate';
+import { asyncHandler } from '../middleware/asyncHandler';
+import { ERROR_MESSAGES } from '../constants/errorMessages';
+import { logger } from '../logger';
+
+const createOrderSchema = z.object({
+  userId: z.string().uuid(),
+  items: z.array(z.object({ productId: z.string(), quantity: z.number().int().positive() })).min(1),
+});
+
+export const ordersRouter = Router();
+
+ordersRouter.get('/orders/:id', asyncHandler(async (req, res) => {
+  res.json(await orderService.findById(req.params.id));
+}));
+
+ordersRouter.post('/orders', validate(createOrderSchema), async (req, res) => {
+  try {
+    const order = await orderService.create(req.body.userId, req.body.items);
+    res.status(StatusCodes.CREATED).json(order);
+  } catch (error) {
+    logger.error('Order creation failed', error);
+    res.status(StatusCodes.INTERNAL_SERVER_ERROR).json({ message: ERROR_MESSAGES.ORDER_FAILED });
+  }
+});

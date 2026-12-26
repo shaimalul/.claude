@@ -1,0 +1,6 @@
+{
+  "deploy/k8s/orders-api.yaml.fixture": [
+    "k8s/image-tag", "k8s/resources", "k8s/readiness-probe", "k8s/run-as-non-root", "k8s/no-aws-keys", "k8s/ingress-class-name"
+  ],
+  "infra/eks/cluster.tf.fixture": ["tf/eks-hardening", "tf/log-retention"]
+}

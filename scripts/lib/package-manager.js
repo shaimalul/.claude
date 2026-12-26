@@ -7,7 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const { commandExists } = require('./system');
-const { getClaudeDir } = require('./paths');
+const { getConfigDir } = require('./paths');
 const { readFile } = require('./files');
 
 const LOCK_FILES = {
@@ -50,11 +50,10 @@ function getAvailablePackageManagers() {
 
 // Resolution order: the first source that names a known manager wins.
 const SOURCES = [
-  ['environment', () => process.env.CLAUDE_PACKAGE_MANAGER],
-  ['project-config', dir => readPackageManagerField(path.join(dir, '.claude', 'package-manager.json'))],
+  ['environment', () => process.env.AGENT_PACKAGE_MANAGER],
   ['package.json', detectFromPackageJson],
   ['lock-file', detectFromLockFile],
-  ['global-config', () => readPackageManagerField(path.join(getClaudeDir(), 'package-manager.json'))],
+  ['global-config', () => readPackageManagerField(path.join(getConfigDir(), 'package-manager.json'))],
 ];
 
 /**
@@ -87,7 +86,7 @@ function getSelectionPrompt() {
     listed,
     '',
     'To set your preferred package manager:',
-    '  - Global: Set CLAUDE_PACKAGE_MANAGER environment variable',
+    '  - Global: Set AGENT_PACKAGE_MANAGER environment variable',
     '  - Or add to ~/.claude/package-manager.json: {"packageManager": "pnpm"}',
     '  - Or add to package.json: {"packageManager": "pnpm@8"}',
     '',

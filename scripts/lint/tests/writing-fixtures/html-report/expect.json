@@ -1,0 +1,5 @@
+{
+  "bad/ci-minutes.content.html": {
+    "rules": ["hr/headline", "hr/lede", "hr/facts", "hr/takeaway", "hr/class", "hr/motion", "hr/scroll", "hr/status-word", "hr/bars", "hr/figure", "hr/figure-static", "hr/figure-label"]
+  }
+}

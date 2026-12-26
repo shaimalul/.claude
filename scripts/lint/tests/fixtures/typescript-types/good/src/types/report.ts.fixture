@@ -1,0 +1,11 @@
+export enum ReportFormat {
+  CSV = 'csv',
+  PDF = 'pdf',
+}
+
+export interface Report {
+  id: string;
+  name: string;
+  format: ReportFormat;
+  scheduledAt?: string;
+}

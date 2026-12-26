@@ -1,0 +1,10 @@
+{
+  "src/features/invoices/InvoiceList.test.tsx.fixture": [
+    "claude-rules/descriptive-test-name",
+    "claude-rules/no-snapshot-only-test",
+    "claude-rules/no-unnecessary-act",
+    "claude-rules/await-async-test-calls",
+    "claude-rules/no-shared-test-state",
+    "claude-rules/no-conditional-expect"
+  ]
+}

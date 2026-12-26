@@ -1,0 +1,100 @@
+/* The block bank: label-and-value rows, a comparison matrix, a checklist, a timeline, terms, a quote,
+   code, a file tree, columns, small multiples, and the small charts (waffle, stack, sparkline).
+   Ported as text from nicobailon/visual-explainer, drawn in the house look: hairlines over cards, status as a word. */
+
+:root{--t-md:1rem;--t-quote:clamp(1.25rem,2vw,1.5rem);--hair:1px;--pin:9px;--pin-shift:-5px;--cell-gap:3px;--seg-gap:2px;--seg-bar:10px;--waffle:220px;
+--seg-fill:rgba(150,155,163,.35);--seg-fill-2:rgba(150,155,163,.2)}
+
+/* label and value, labels down the left: kv; a term over its meaning: terms */
+.kv{margin-top:var(--s5);max-width:var(--measure);border-top:1px solid var(--rule-solid)}
+.kv>div{display:grid;grid-template-columns:minmax(8rem,14rem) minmax(0,1fr);column-gap:var(--s5);padding:var(--s3) 0;border-bottom:1px solid var(--rule)}
+.kv dt{font:400 var(--t-mono-sm)/1.9 var(--mono);color:var(--muted)}
+.kv dd{color:var(--ink-strong);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kv .key dt,.kv .key dd{color:var(--accent)}
+.terms{margin-top:var(--s5);max-width:62ch}
+.terms>div{padding:var(--s4) 0;border-bottom:1px solid var(--rule)}
+.terms>div:first-child{padding-top:0}
+.terms dt{font:600 var(--t-md)/1.4 var(--sans);color:var(--ink-strong)}
+.terms dd{margin-top:var(--s1)}
+
+/* options across the top, criteria down the side; col.pick tints the chosen option */
+.matrix thead th{font:600 var(--t-sm)/1.3 var(--sans);color:var(--ink-strong)}
+.matrix thead td{border-bottom:1px solid var(--rule-solid)}
+.matrix tbody th{text-align:start;font:400 var(--t-mono-sm)/1.9 var(--mono);color:var(--muted);padding-block:var(--s3);padding-inline:var(--s5) var(--s4);border-bottom:1px solid var(--rule);vertical-align:top;white-space:nowrap}
+.matrix tr:last-child th{border-bottom:0}
+.matrix .pick{background:var(--accent-tint)}
+
+/* checks: a status word, then the claim and its evidence */
+.checks{margin-top:var(--s5);border-top:1px solid var(--rule-solid)}
+.checks>li{display:grid;grid-template-columns:8.5rem minmax(0,1fr);column-gap:var(--s5);padding:var(--s4) 0;border-bottom:1px solid var(--rule)}
+.checks>li>span{font-size:var(--t-sm);line-height:1.7}
+.checks p{max-width:62ch}
+.checks .where{margin-top:var(--s1)}
+
+/* timeline: the time down the side, a rail with one dot per event; .key is now or the turning point */
+.tl{margin-top:var(--s6)}
+.tl>li{display:grid;grid-template-columns:7.5rem minmax(0,1fr);column-gap:var(--s5)}
+.tl .when{font:400 var(--t-mono-sm)/1.9 var(--mono);color:var(--muted);text-align:end;font-variant-numeric:tabular-nums}
+.tl>li>div{position:relative;padding-block:0 var(--s5);padding-inline:var(--s5) 0;border-inline-start:1px solid var(--rule-solid)}
+.tl>li:last-child>div{padding-bottom:0}
+.tl>li>div::before{content:"";position:absolute;inset-inline-start:var(--pin-shift);top:.5em;width:var(--pin);height:var(--pin);border-radius:50%;background:var(--paper);border:1.5px solid var(--ink)}
+.grey .tl>li>div::before{background:var(--paper-2)}
+.tl>li.key>div::before{background:var(--accent);border-color:var(--accent)}
+.tl>li.key .when{color:var(--accent)}
+.tl h3{font-size:var(--t-md)}
+.tl p{margin-top:var(--s1);color:var(--muted);max-width:60ch}
+
+/* a quote: a change of type, no bar */
+.quote{margin-top:var(--s6);max-width:46rem}
+.quote p:not(.by){font:500 var(--t-quote)/1.45 var(--serif);letter-spacing:-.01em;color:var(--ink-strong);text-wrap:pretty}
+.quote p:not(.by)+p:not(.by){margin-top:var(--s3)}
+.quote .by{margin-top:var(--s4);font:400 var(--t-mono-sm) var(--mono);color:var(--muted)}
+
+/* code inside a .scroll panel; a file tree with status words and +/- counts */
+.code{margin:0;padding:var(--s4) var(--s5);font:400 var(--t-mono-sm)/1.7 var(--mono);color:var(--ink);white-space:pre;tab-size:2}
+.code code{font:inherit;background:none;border:0;padding:0;overflow-wrap:normal}
+.tree{margin-top:var(--s5);padding:var(--s4) var(--s5);font:400 var(--t-mono-sm)/1.9 var(--mono);background:var(--white);border:1px solid var(--rule);border-radius:var(--r-panel);overflow-x:auto}
+.tree li{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:var(--s3)}
+.tree li>ul{flex-basis:100%;margin-inline-start:.4em;padding-inline-start:var(--s4);border-inline-start:1px solid var(--rule)}
+.tree .path{color:var(--ink-strong);white-space:nowrap}
+.tree .yes,.tree .warn,.tree .open{font-weight:500}
+.tree .delta{color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* three or four columns, split by hairlines */
+.cols{margin-top:var(--s6);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);border-top:1px solid var(--rule-solid)}
+.cols>div{padding-block:var(--s4) 0;padding-inline:0 var(--s5)}
+.cols>div+div{padding-inline-start:var(--s5);border-inline-start:1px solid var(--rule)}
+.cols p{margin-top:var(--s2)}
+
+/* small multiples: one drawing per case on one scale, in one panel split by hairlines */
+.cases{margin-top:var(--s6);display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));background:var(--white);border:1px solid var(--rule);border-radius:var(--r-panel);overflow:hidden}
+.case{padding:var(--s4) var(--s5) var(--s5);border-inline-start:var(--hair) solid var(--rule);border-top:var(--hair) solid var(--rule);margin-block-start:calc(var(--hair) * -1);margin-inline-start:calc(var(--hair) * -1)}
+.case>p{font-size:var(--t-mono-sm)}
+.case h3{margin-top:var(--s1);font-size:var(--t-md)}
+.case .mini{margin-top:var(--s4)}
+
+/* the small charts: a waffle of 100 cells, one whole split in parts, a sparkline in a sentence */
+.waffle{margin-top:var(--s5);display:grid;grid-template-columns:repeat(10,1fr);gap:var(--cell-gap);width:min(100%,var(--waffle));aspect-ratio:1}
+.waffle i{border-radius:2px;border:1px solid var(--rule-solid)}
+.waffle i.on{background:var(--series-1);border-color:var(--series-1)}
+.stack{margin-top:var(--s5);display:flex;gap:var(--seg-gap);max-width:var(--measure)}
+.seg{display:flex;flex:var(--v) 1 0%;min-width:0;padding-top:var(--s3);border-top:var(--seg-bar) solid var(--seg-fill);font:500 var(--t-mono-sm)/1.4 var(--mono);color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* A narrow last part keeps its label on one line and lets it run back over the wider part before it */
+.seg:last-child:not(:first-child){justify-content:flex-end}
+.seg:nth-child(even){border-top-color:var(--seg-fill-2)}
+.seg.key{border-top-color:var(--accent)}
+svg.spark{display:inline-block;width:6em;height:1.44em;vertical-align:middle;margin-inline:.25em}
+.spark polyline{fill:none;stroke:var(--accent);stroke-width:1.5;vector-effect:non-scaling-stroke}
+
+/* a linked word lights the part of the drawing that shares its data-ref */
+.ref{text-decoration:underline dotted var(--soft);text-underline-offset:.22em;border-radius:3px;transition:background-color 150ms var(--ease-out),color 150ms var(--ease-out)}
+.ref.lit{color:var(--ink-strong);background:var(--accent-tint);text-decoration-color:var(--accent)}
+
+@media (max-width:640px){
+  .kv>div,.checks>li,.tl>li{grid-template-columns:minmax(0,1fr);row-gap:var(--s1)}
+  .tl .when{text-align:start;padding-inline-start:var(--s5);border-inline-start:1px solid var(--rule-solid)}
+}
+@media (max-width:900px){
+  .cols{grid-auto-flow:row}
+  .cols>div+div{padding-inline-start:0;border-inline-start:0;border-top:1px solid var(--rule);margin-top:var(--s4)}
+}

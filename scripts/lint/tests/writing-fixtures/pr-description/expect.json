@@ -1,0 +1,6 @@
+{
+  "bad/error-boundary.md": {
+    "args": [],
+    "rules": ["pr/sections", "pr/empty-bullet", "pr/placeholder", "pr/stats", "pr/testing-evidence", "tw/word-swap", "tw/dash", "tw/ai-phrase", "tw/emoji"]
+  }
+}

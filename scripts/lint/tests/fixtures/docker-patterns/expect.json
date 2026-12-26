@@ -1,0 +1,6 @@
+{
+  "services/orders-api/Dockerfile.fixture": [
+    "docker/slim-base", "docker/non-root-user", "docker/multi-stage", "docker/no-secret-env", "docker/dockerignore",
+    "docker/apt-cleanup", "docker/arch-neutral", "docker/layer-order"
+  ]
+}

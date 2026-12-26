@@ -1,22 +1,30 @@
 ---
 name: plan-test
-description: Interactive test planning for production-grade tests. Use after building a feature to design edge cases, boundary tests, and failure modes before writing tests.
-argument-hint: [feature file path or description]
+description: Plan production-grade tests for a built feature with the mastermind-agent and its specialists - contracts, boundary tests, edge cases, and failure modes at agreed seams - before any test is written. Use after building a feature, or when tests need designing rather than writing.
+argument-hint: "[feature file path or description]"
+disable-model-invocation: true
 allowed-tools: Read, Grep, Glob, Bash, AskUserQuestion
 model: opus
 ---
 
 # Production-Grade Test Planning
 
-LLM-generated tests tend to be shallow happy-path assertions that "just pass." This skill helps engineers design resilient, battle-tested test suites that mock production scenarios and survive refactoring.
+LLM-generated tests tend to be shallow happy-path assertions that "just pass." This skill plans a test suite that mocks production scenarios and survives refactoring. It plans; it does NOT write test code.
 
-Prerequisite knowledge: `testing-patterns` (boundary testing standard), `tdd` (the red-green loop and seams), `codebase-design` (what a seam is).
+Extends: `plan-base`
 
-Output: A structured test plan. This skill does NOT generate test code, it helps you THINK about what to test.
+## Workflow
 
-Relationship to planning: `/plan-task` and `/plan-to-docs` already agree the SEAMS during their grill, so every plan carries them. Reach for this skill when you want to go deeper at those seams, designing edge cases and failure modes before writing the tests.
+1. Input. A feature file path or description from `$ARGUMENTS`
+2. Domain Discovery from `plan-base`, then Feature Understanding (below)
+3. Mastermind Invocation from `plan-base`, with step 3 and step 5 replaced (below)
+4. Grill Interview from `plan-base`: its mandatory branches, with Question Categories (below) in place of the build branches
+5. Lock Decisions from `plan-base`
+6. Output: Test Plan, then Next Steps (below)
 
-## Phase 1: Context Gathering (Automated)
+## Overrides
+
+### Feature Understanding
 
 Before asking any questions, gather context automatically:
 
@@ -30,159 +38,117 @@ Before asking any questions, gather context automatically:
    - Configuration dependencies (env vars, config objects, feature flags)
 4. Search for existing test files (`*.test.ts`, `*.spec.ts` alongside source)
 
-Present a brief **Feature Understanding** summary:
+Present a brief Feature Understanding summary:
 
 ```markdown
 ## Feature Understanding
 
-**Purpose**: [What this feature does in one sentence]
+Purpose: [What this feature does in one sentence]
 
-**Public Contracts**:
+Public contracts:
+
 - [Exported function/component]: [input] -> [output]
 
-**Boundaries Detected**:
+Boundaries detected:
+
 - [HTTP/DB/File/Time/Env] -> [specific usage]
 
-**Error Paths Found**:
+Error paths found:
+
 - [try/catch blocks, error states, fallback logic]
 
-**Current Test Coverage**: [Existing test file found / No tests found]
+Current test coverage: [Existing test file found / No tests found]
 ```
 
-Then proceed to Phase 2.
+Done when the summary is shown and its boundaries detected list is passed to the mastermind as domain context.
 
-## Phase 2: Grill Session (Interactive)
+### Mastermind step 3: Test Design
 
-Run the `grilling` protocol. That skill owns the technique.
+Replaces Vertical Slice Decomposition. Each specialist consulted in step 2 loads `testing-patterns` and `tdd` through its own Skills section, and proposes, at each seam it owns:
 
-This skill owns only the question categories below. Pick 2-3 from each based on relevance, and skip categories that do not apply to this feature.
+- Contracts a consumer depends on
+- Boundary scenarios: the external system unavailable, slow, or returning unexpected data
+- Edge cases: boundary values, concurrency, invalid states, temporal cases
+- Failure modes: partial failure, retry, idempotency, what the user sees
+- Tests NOT to write: library mocks, internal calls, behaviour the types already guarantee
 
-### Category 0: Seams
+### Mastermind step 5: Priority Order
 
-- "Which seam does each behaviour get tested at? My read is: [your analysis]"
-- "Is there an existing seam that already reaches this behaviour, so we do not add a new one?"
-- "Is there a HIGHER seam that would cover this with fewer tests?"
+Replaces Dependency Graph. Rank the tests by production risk: the test that guards the worst failure comes first.
 
-No test is planned at a seam the engineer has not confirmed. If `/plan-task` or `/plan-to-docs` already agreed the seams, load them and confirm rather than re-deriving.
+### Grill: Question Categories
 
+Pick 2-3 questions from each category that applies; skip a category that does not. If `/plan-task` or `/plan-to-docs` already agreed the seams, load them and confirm rather than re-deriving.
 
-### Category 1: Contract Questions
+- Contracts: what a consumer depends on (shape, ordering, idempotency, never throws), and who breaks when the shape changes. Offer your read of the code
+- Boundaries: each external system found (did I miss one?), and what happens when it is down, slow (2s, 10s, 30s), rate-limited, or returns empty, null, malformed, or HTML
+- Edge cases: boundary values of each input, concurrent calls, invalid state combinations (loading and error at once), user surprises (double-click, back, refresh mid-operation), time (midnight, timezone, DST)
+- Failure modes: the worst production outcome (data loss, wrong billing, silent corruption), what the user sees, partial failure and consistency, retry and idempotency
+- Library Swap Test: would the planned tests survive swapping [detected library]? Do they test the contract or the implementation?
 
-- "What is the contract of [function/component]? What does a consumer depend on? My read of the code suggests: [your analysis]"
-- "If the response shape from [boundary] changes, who breaks? What downstream consumers rely on this exact shape?"
-- "What promises does this API make that callers rely on? (e.g., always returns array, never throws, resolves within Xms)"
-- "Are there implicit contracts? (e.g., ordering guarantees, idempotency, side effects)"
+### Output: Test Plan
 
-### Category 2: Boundary Questions
+It replaces Plan Output Format: pass it to the mastermind in place of that block, and present the final version after the grill. Every row comes from a specialist answer or a grill answer:
 
-- "What external systems does this touch? I found: [list from Phase 1]. Am I missing any?"
-- "What happens when [specific boundary] is unavailable? (network timeout, 503, connection refused)"
-- "What happens when [specific boundary] returns unexpected data? (empty array, null, malformed JSON, HTML instead of JSON)"
-- "What happens when [specific boundary] is slow? (2s, 10s, 30s response times)"
-- "Are there rate limits, quotas, or throttling on any boundary that could affect behavior?"
-
-### Category 3: Edge Case Questions
-
-- "What are the boundary values for [identified input]? (empty, zero, negative, max int, empty string, null, undefined)"
-- "What happens with concurrent calls? Can this be invoked twice simultaneously? What about race conditions?"
-- "What are the state transitions? Can you reach an invalid state? (e.g., loading=true + error=true simultaneously)"
-- "What happens when the user does something unexpected? (double-click, back button, refresh mid-operation, paste instead of type)"
-- "Are there temporal edge cases? (midnight rollover, timezone differences, DST transitions, leap year)"
-
-### Category 4: Failure Mode Questions
-
-- "What is the worst thing that can happen if this breaks in production? (data loss, incorrect billing, security breach, silent corruption)"
-- "How does this fail gracefully? What does the user see on failure?"
-- "What partial failure scenarios exist? (first API call succeeds, second fails - is state consistent?)"
-- "Can this feature leave data in an inconsistent state? (e.g., created record but failed to send notification)"
-- "What happens on retry? Is this operation idempotent?"
-
-### Category 5: Library Swap Test
-
-- "I see the code uses [detected library]. If we swapped it for an alternative, would the tests we're planning still make sense?"
-- "Are we planning to test the contract (input/output) or the implementation (how it works internally)?"
-
-## Phase 3: Test Plan Generation
-
-After the grill-me session (when engineer selects "stop asking"), produce this structured test plan:
-
-```markdown
+````markdown
 ## Test Plan: [Feature Name]
 
 ### Contracts Under Test
-| # | Contract | Input | Expected Output | Priority |
-|---|----------|-------|-----------------|----------|
-| 1 | [function/endpoint name] | [input description] | [output description] | High/Medium |
+
+| #   | Contract                 | Input               | Expected Output      | Priority    |
+| --- | ------------------------ | ------------------- | -------------------- | ----------- |
+| 1   | [function/endpoint name] | [input description] | [output description] | High/Medium |
 
 ### Boundary Tests (Mock at HTTP/DB/FS layer)
-| # | Boundary | Scenario | Mock Setup | Expected Behavior |
-|---|----------|----------|------------|-------------------|
-| 1 | HTTP (MSW) | API returns 200 with data | `http.get('/api/x', () => HttpResponse.json(data))` | Renders data correctly |
-| 2 | HTTP (MSW) | API returns 500 | `http.get('/api/x', () => HttpResponse.json({}, { status: 500 }))` | Shows error state |
-| 3 | HTTP (MSW) | API returns empty array | `http.get('/api/x', () => HttpResponse.json([]))` | Shows empty state |
-| 4 | HTTP (MSW) | API returns malformed data | `http.get('/api/x', () => HttpResponse.json({ wrong: 'shape' }))` | Handles gracefully |
-| 5 | HTTP (MSW) | Network timeout | `http.get('/api/x', () => delay('infinite'))` | Shows timeout/retry |
+
+| #   | Boundary   | Scenario        | Mock Setup                                                         | Expected Behavior |
+| --- | ---------- | --------------- | ------------------------------------------------------------------ | ----------------- |
+| 1   | HTTP (MSW) | API returns 500 | `http.get('/api/x', () => HttpResponse.json({}, { status: 500 }))` | Shows error state |
 
 ### Edge Case Tests
-| # | Case | Input | Expected Behavior |
-|---|------|-------|-------------------|
-| 1 | Empty input | `[]` / `""` / `null` | [specific behavior] |
-| 2 | Boundary value | [max/min/zero] | [specific behavior] |
-| 3 | Concurrent invocation | Call twice rapidly | [no duplicate, idempotent, etc.] |
+
+| #   | Case                  | Input                | Expected Behavior                |
+| --- | --------------------- | -------------------- | -------------------------------- |
+| 1   | Empty input           | `[]` / `""` / `null` | [specific behavior]              |
+| 2   | Boundary value        | [max/min/zero]       | [specific behavior]              |
+| 3   | Concurrent invocation | Call twice rapidly   | [no duplicate, idempotent, etc.] |
 
 ### Failure Mode Tests
-| # | Failure Scenario | Setup | Expected Recovery |
-|---|------------------|-------|-------------------|
-| 1 | Partial failure | First call succeeds, second fails | [rollback/retry/error state] |
-| 2 | Retry behavior | Operation fails then succeeds | [idempotent/deduped] |
+
+| #   | Failure Scenario | Setup                             | Expected Recovery            |
+| --- | ---------------- | --------------------------------- | ---------------------------- |
+| 1   | Partial failure  | First call succeeds, second fails | [rollback/retry/error state] |
+| 2   | Retry behavior   | Operation fails then succeeds     | [idempotent/deduped]         |
 
 ### State Transition Tests
-| # | From State | Action | To State | Assertion |
-|---|------------|--------|----------|-----------|
-| 1 | idle | trigger fetch | loading | Spinner visible |
-| 2 | loading | success response | success | Data rendered |
-| 3 | loading | error response | error | Error message shown |
+
+| #   | From State | Action           | To State | Assertion           |
+| --- | ---------- | ---------------- | -------- | ------------------- |
+| 1   | idle       | trigger fetch    | loading  | Spinner visible     |
+| 2   | loading    | success response | success  | Data rendered       |
+| 3   | loading    | error response   | error    | Error message shown |
 
 ### Tests NOT to Write (Anti-Patterns)
-- Do NOT `vi.mock('[library]')` - use MSW/nock at HTTP boundary instead
-- Do NOT test that [specific internal function] was called - test the output
-- Do NOT test [third-party behavior] - that's their responsibility
-- Do NOT test [TypeScript-guaranteed behavior] - types already enforce this
-- [Any other feature-specific anti-patterns identified during grilling]
 
-### Suggested Test File Structure
-```typescript
-describe('[FeatureName]', () => {
-  // Setup: MSW handlers, test wrappers, etc.
-
-  describe('when [scenario group 1]', () => {
-    it('should [contract 1]', () => {});
-    it('should [contract 2]', () => {});
-  });
-
-  describe('when [boundary] fails', () => {
-    it('should [failure behavior]', () => {});
-    it('should [recovery behavior]', () => {});
-  });
-
-  describe('edge cases', () => {
-    it('should handle [edge case 1]', () => {});
-    it('should handle [edge case 2]', () => {});
-  });
-});
-```
+- [Feature-specific tests to skip, from the grill: behaviour the types or a library already guarantee. The lint already blocks internal and library mocks]
 
 ### Priority Order
+
 1. [Most critical test to write first - highest production risk]
 2. [Second priority]
 3. [Third priority]
-```
 
-## Phase 4: Next Steps
+### Decisions Locked
 
-After presenting the test plan, remind the engineer:
+| Decision | Choice | Rationale |
+| -------- | ------ | --------- |
+| ...      | ...    | ...       |
 
-1. Load `tdd` skill for the RED-GREEN-REFACTOR workflow
-2. Load `testing-patterns` skill for boundary mocking conventions
-3. Start with the highest priority test from the plan
-4. After writing tests, run `/review-test` to audit the test quality
+````
+
+### Next Steps
+
+After presenting the test plan, tell the engineer:
+
+1. Start with the first test in Priority Order, following the `tdd` loop
+2. After writing the tests, run `/review` on the branch: it audits the changed tests through `review-test`

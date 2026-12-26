@@ -1,158 +1,34 @@
 ---
 name: npm-package-patterns
-description: NPM package export patterns including subpath exports, named exports, and JSDoc documentation. Use when configuring NPM package exports, subpath exports, or documenting packages with JSDoc.
-globs: "**/package.json,**/index.ts"
+description: NPM package judgment for the public surface, subpath exports, peer dependency ranges, the modules public types name, and JSDoc. Use when configuring NPM package exports, subpath exports, or documenting packages with JSDoc.
 user-invocable: false
 ---
 
-# NPM Package Export Patterns
+# NPM Package Patterns
 
-Standards for organizing and exporting npm packages.
+Enforced by checks: `claude-rules/no-export-all` (`export *`; list the names), `claude-rules/no-barrel-index`, the `package-json/*` file rules in `scripts/lint/file-rules/package-json.js` (an exports map, `types` first in each condition, a `files` allowlist, `sideEffects` for ESM packages), and `scripts/lint/dts-deps.js`, which lists modules the emitted `.d.ts` files name that `package.json` does not declare. `edit-content-guard.js` blocks `npm publish` while one is undeclared.
 
----
+What follows needs judgment.
 
-## Explicit Named Exports (No Wildcards)
+## Public surface
 
-```typescript
-// Good - explicit exports in index.ts
-export { fetchUser, updateUser } from './user/userActions';
-export { selectUserProfile } from './user/userSelectors';
-export type { User, UserRole } from './types';  // Use 'export type' for types
+- Export only what consumers need; everything else stays reachable only inside the package. Every name added to the entry is a promise
+- Turn on `"verbatimModuleSyntax": true` in the package's tsconfig, so the compiler requires `export type` for type-only names
+- Add a subpath export (`"./user"`) per domain a consumer may want alone, so it loads without the rest. Do not add one per file
 
-// Bad - wildcard exports
-export * from './user/userActions';  // Makes API unclear, hides what's exported
-```
+## Dependencies the types name
 
-**Why explicit exports:**
-- Clear API surface - consumers know exactly what's available
-- Better tree-shaking - bundlers can eliminate unused code
-- Prevents accidental exposure of internal implementation
-- IDE autocomplete shows only intended public API
+- When `dts-deps.js` reports a module, declare it. A host-owned tool or framework (`vite`, `react`, `typescript`) goes in `peerDependencies`, so the consumer resolves exactly one copy; mark it optional in `peerDependenciesMeta` when only a subpath needs it. Adding an explicit return type does not fix it: the annotation still names the module
 
----
+## Peer ranges
 
-## Domain-Oriented Subpath Exports
-
-Configure subpath exports in `package.json` for better organization:
+- A peer stays external, so the host's installed copy runs. A new import from a peer raises the range's floor to the first version that exports that symbol; a loose floor (`>=1`) installs cleanly and then the import is `undefined` at runtime
+- Raise the floor in the published `package.json`, not the workspace root. To find the first version: `git log -S '<Symbol>' --oneline` in the peer's repo, then `git tag --contains <sha> | sort -V | head -1`
 
 ```json
-{
-  "name": "@myorg/my-package",
-  "exports": {
-    ".": "./dist/index.js",
-    "./user": "./dist/user/index.js",
-    "./auth": "./dist/auth/index.js",
-    "./types": "./dist/types/index.js"
-  }
-}
+{ "peerDependencies": { "@acme/ui": ">=1.111.0" } }
 ```
 
-**Usage:**
-```typescript
-// Consumers can import from specific domains
-import { fetchUser } from '@myorg/my-package/user';
-import { authenticate } from '@myorg/my-package/auth';
-import type { User } from '@myorg/my-package/types';
-```
+## JSDoc
 
-**Benefits:**
-- Better tree-shaking - only imports from specific subpath are bundled
-- Clearer API organization - logical grouping by domain
-- Enables lazy loading of package parts
-
----
-
-## JSDoc for Public Exports
-
-Document all public exports with JSDoc:
-
-```typescript
-/**
- * Fetches user data from the API
- * @param userId - The ID of the user to fetch
- * @returns A promise that resolves to the user data
- * @example
- * const user = await fetchUser('123');
- */
-export function fetchUser(userId: string): Promise<User> {
-  // ...
-}
-
-/**
- * User profile type
- * @property id - Unique identifier
- * @property email - User's email address
- * @property name - User's display name
- */
-export interface User {
-  id: string;
-  email: string;
-  name: string;
-}
-```
-
-**JSDoc checklist for public exports:**
-- [ ] Short description of what it does
-- [ ] `@param` for each parameter with type and description
-- [ ] `@returns` describing the return value
-- [ ] `@example` for non-trivial usage
-- [ ] `@throws` if function can throw errors
-- [ ] `@deprecated` with migration path if applicable
-
----
-
-## TypeScript Configuration for Packages
-
-```json
-// tsconfig.json for npm packages
-{
-  "compilerOptions": {
-    "declaration": true,
-    "declarationMap": true,
-    "sourceMap": true,
-    "outDir": "./dist",
-    "moduleResolution": "bundler",
-    "strict": true
-  },
-  "include": ["src/**/*"],
-  "exclude": ["**/*.spec.ts", "**/*.test.ts"]
-}
-```
-
----
-
-## Package.json Fields
-
-Essential fields for npm packages:
-
-```json
-{
-  "name": "@myorg/my-package",
-  "version": "1.0.0",
-  "main": "./dist/index.js",
-  "module": "./dist/index.mjs",
-  "types": "./dist/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.mjs",
-      "require": "./dist/index.js"
-    }
-  },
-  "files": ["dist"],
-  "sideEffects": false
-}
-```
-
----
-
-## Quick Reference
-
-| Rule | Example |
-|------|---------|
-| Use named exports | `export { fetchUser }` not `export default` |
-| Use `export type` | `export type { User }` for type-only |
-| No wildcards | Avoid `export *` |
-| Document public API | JSDoc with `@param`, `@returns`, `@example` |
-| Configure subpaths | `"./user": "./dist/user/index.js"` |
-| Include types | `"types": "./dist/index.d.ts"` |
+- Every public export gets a one-line description, `@param` and `@returns` where the types do not say it all, `@example` when usage is not obvious, `@throws` when it throws, and `@deprecated` naming the replacement

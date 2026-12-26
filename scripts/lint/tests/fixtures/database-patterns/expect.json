@@ -1,0 +1,7 @@
+{
+  "src/orders/orders.repository.ts.fixture": [
+    "claude-rules/no-query-in-loop",
+    "claude-rules/no-select-star",
+    "claude-rules/no-sql-interpolation"
+  ]
+}

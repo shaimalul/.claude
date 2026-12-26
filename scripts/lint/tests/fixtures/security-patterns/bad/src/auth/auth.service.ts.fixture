@@ -1,0 +1,23 @@
+import { createHash } from 'crypto';
+import { execSync } from 'child_process';
+import jwt from 'jsonwebtoken';
+import { db } from '../db';
+import { config } from '../config';
+import { logger } from '../logger';
+
+export async function login(email: string, password: string): Promise<string> {
+  const passwordHash = createHash('sha256').update(password).digest('hex');
+  const { rows } = await db.query(`SELECT id FROM users WHERE email = '${email}' AND password_hash = '${passwordHash}'`);
+  logger.info('Login attempt', { email, password });
+  if (!rows.length) throw new Error('Invalid credentials');
+  return jwt.sign({ sub: rows[0].id }, config.jwtSecret);
+}
+
+export function verifySession(token: string): string {
+  const claims = jwt.verify(token, config.jwtSecret);
+  return String(claims.sub);
+}
+
+export function exportAudit(userId: string): string {
+  return execSync(`audit-export --user ${userId}`).toString();
+}

@@ -1,9 +1,9 @@
 /**
  * Synthetic transcript JSONL for hook tests.
  *
- * The transcript format is internal to Claude Code, so these fixtures only
+ * The transcript format is internal to the host, so these fixtures only
  * reproduce the shape the evaluate-* hooks actually depend on: a flat
- * `"type":"user"` count for session length, and free text for pattern scoring.
+ * `"type":"user"` count for session length, and assistant text for pattern scoring.
  * Hooks needing the final assistant text should read `last_assistant_message`
  * off the Stop payload instead - see lib/hook-payload.js.
  */
@@ -33,21 +33,34 @@ function buildTranscript(spec = {}) {
   const { userMessages = 12, assistantTexts = [], extraText = '', malformedTail = false } = spec;
 
   const lines = [];
-  for (let i = 0; i < userMessages; i += 1) {
-    const body = i === 0 && extraText ? extraText : `user message ${i + 1}`;
-    lines.push(userLine(body));
-  }
+  for (let i = 0; i < userMessages; i += 1) lines.push(userLine(`user message ${i + 1}`));
   assistantTexts.forEach(text => lines.push(assistantLine(text)));
+  if (extraText) lines.push(assistantLine(extraText));
   if (malformedTail) lines.push('{ this is not valid json');
 
   return `${lines.join('\n')}\n`;
 }
 
-/** Write a transcript into `dir` and return its path */
+/**
+ * An event-log transcript: one agentic prompt drives many tool calls, logged as
+ * `user.message` and `tool.execution_complete` entries.
+ * @param {{userMessages?: number, toolResults?: number, extraText?: string, toolText?: string}} spec
+ */
+function buildEventTranscript(spec = {}) {
+  const { userMessages = 1, toolResults = 11, extraText = '', toolText = '' } = spec;
+  const event = (type, data) => JSON.stringify({ type, data });
+  const lines = [event('session.start', { producer: 'agent' })];
+  for (let i = 0; i < userMessages; i += 1) lines.push(event('user.message', { content: `prompt ${i + 1}` }));
+  for (let i = 0; i < toolResults; i += 1) lines.push(event('tool.execution_complete', { result: toolText || `ok ${i + 1}` }));
+  lines.push(event('assistant.message', { content: extraText || 'done' }));
+  return `${lines.join('\n')}\n`;
+}
+
+/** Write a transcript into `dir` and return its path; `spec.format: 'events'` writes the event-log shape */
 function writeTranscript(dir, spec = {}) {
   fs.mkdirSync(dir, { recursive: true });
   const filePath = path.join(dir, 'transcript.jsonl');
-  fs.writeFileSync(filePath, buildTranscript(spec));
+  fs.writeFileSync(filePath, spec.format === 'events' ? buildEventTranscript(spec) : buildTranscript(spec));
   return filePath;
 }
 
@@ -77,6 +90,7 @@ function exclusionText(count) {
 
 module.exports = {
   buildTranscript,
+  buildEventTranscript,
   writeTranscript,
   triggerText,
   exclusionText,

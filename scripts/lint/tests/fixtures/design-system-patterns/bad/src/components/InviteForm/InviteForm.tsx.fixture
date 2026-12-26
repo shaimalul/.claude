@@ -1,0 +1,24 @@
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import './InviteForm.scss';
+
+interface InviteFormProps {
+  onInvite: (email: string) => void;
+}
+
+export function InviteForm({ onInvite }: InviteFormProps) {
+  const [email, setEmail] = useState('');
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    onInvite(email);
+  };
+
+  return (
+    <form className="invite-form" onSubmit={handleSubmit}>
+      <label htmlFor="invite-email">Email</label>
+      <input id="invite-email" type="email" value={email} onChange={event => setEmail(event.target.value)} />
+      <button type="submit">Send invite</button>
+    </form>
+  );
+}

@@ -1,0 +1,25 @@
+import OpenAI from 'openai';
+import { Injectable } from '@nestjs/common';
+import { config } from '../config';
+import { OrderLookupService } from '../orders/order-lookup.service';
+import { orderLookupArgsSchema } from './tools/order-lookup.tool';
+
+@Injectable()
+export class SupportChatService {
+  private readonly client = new OpenAI({ apiKey: config.openai.apiKey, timeout: config.ai.timeoutMs, maxRetries: config.ai.maxRetries });
+
+  constructor(private readonly orders: OrderLookupService) {}
+
+  async answer(messages: OpenAI.ChatCompletionMessageParam[]): Promise<string> {
+    const response = await this.client.chat.completions.create({
+      model: config.ai.model,
+      messages,
+      tools: config.ai.tools,
+      max_tokens: config.ai.maxOutputTokens,
+    });
+    const call = response.choices[0]?.message.tool_calls?.[0];
+    if (!call) return response.choices[0]?.message.content ?? '';
+    const args = orderLookupArgsSchema.parse(JSON.parse(call.function.arguments));
+    return JSON.stringify(await this.orders.lookup(args.orderId));
+  }
+}

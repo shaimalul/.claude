@@ -1,0 +1,27 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { InvoiceList } from './InvoiceList';
+
+describe('InvoiceList', () => {
+  it('lists each invoice with its number and amount', async () => {
+    render(<InvoiceList />);
+
+    expect(await screen.findByRole('row', { name: /INV-42 .* \$120\.00/ })).toBeInTheDocument();
+  });
+
+  it('marks a row selected when the user clicks it', async () => {
+    const user = userEvent.setup();
+    render(<InvoiceList />);
+
+    const row = await screen.findByRole('row', { name: /INV-42/ });
+    await user.click(row);
+
+    expect(row).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('opens the invoice given as the initial selection', async () => {
+    render(<InvoiceList initialSelection="inv-42" />);
+
+    expect(await screen.findByRole('dialog')).toHaveTextContent('INV-42');
+  });
+});

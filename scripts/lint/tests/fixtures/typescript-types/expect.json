@@ -1,0 +1,8 @@
+{
+  "src/types/report.ts.fixture": [
+    "claude-rules/enum-conventions", "claude-rules/no-primitive-alias", "claude-rules/no-interface-prefix", "claude-rules/prefer-optional-syntax"
+  ],
+  "src/hooks/useReportExport.ts.fixture": [
+    "claude-rules/no-boolean-state-machine", "@typescript-eslint/no-explicit-any", "@typescript-eslint/consistent-type-assertions"
+  ]
+}

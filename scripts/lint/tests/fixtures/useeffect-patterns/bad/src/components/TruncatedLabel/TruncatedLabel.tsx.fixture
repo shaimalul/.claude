@@ -1,0 +1,26 @@
+import { useEffect, useRef, useState } from 'react';
+
+import { Tooltip } from '../Tooltip/Tooltip';
+import styles from './TruncatedLabel.module.scss';
+
+interface TruncatedLabelProps {
+  text: string;
+}
+
+export function TruncatedLabel({ text }: TruncatedLabelProps) {
+  const labelRef = useRef<HTMLSpanElement>(null);
+  const [isTruncated, setIsTruncated] = useState(false);
+
+  useEffect(() => {
+    const label = labelRef.current;
+    if (label) setIsTruncated(label.scrollWidth > label.clientWidth);
+  }, [text]);
+
+  return (
+    <Tooltip title={isTruncated ? text : ''}>
+      <span ref={labelRef} className={styles.label}>
+        {text}
+      </span>
+    </Tooltip>
+  );
+}

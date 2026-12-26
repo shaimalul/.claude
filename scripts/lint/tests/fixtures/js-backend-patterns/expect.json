@@ -1,0 +1,10 @@
+{
+  "src/routes/orders.routes.ts.fixture": [
+    "claude-rules/layer-boundaries",
+    "claude-rules/no-data-access-in-controller",
+    "claude-rules/validate-request-body",
+    "claude-rules/no-error-detail-in-response",
+    "claude-rules/no-credentials-in-url",
+    "claude-rules/no-raw-http-status"
+  ]
+}

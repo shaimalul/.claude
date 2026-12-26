@@ -1,0 +1,106 @@
+<!--title: Review: pin Chrome in run-specs.sh -->
+<header class="mast"><div class="w">
+  <p class="mast-name">Code review</p>
+  <p class="mast-meta"><span>acme/shop</span><span>working tree against HEAD</span><span>27 Nov 2026</span></p>
+</div></header>
+<main>
+<section class="lead"><div class="w">
+  <h1><span class="ln"><span>The pin works.</span></span><span class="ln"><span>The fallback fails silently.</span></span></h1>
+  <div class="lead-body">
+    <p class="lede">When the Chrome install fails, the script runs system Chrome and prints nothing. The run then dies on the second spec with the old error. Fix finding 1 before the commit.</p>
+    <dl class="facts">
+      <div><dt>Result</dt><dd>Approve</dd></div>
+      <div><dt>Findings</dt><dd>4, none blocking</dd></div>
+      <div><dt>Change</dt><dd>11 lines added, 1 removed</dd></div>
+      <div><dt>Checked</dt><dd>3 of 4 claims hold</dd></div>
+    </dl>
+  </div>
+</div></section>
+
+<section class="band"><div class="w">
+  <h2>Two of four paths end on system Chrome</h2>
+  <p class="intro">The script reads the Chrome version the CI image pins, installs that build, and hands its path to Cypress. Both failure paths land on one line, and neither says so.</p>
+  <figure class="scene">
+    <svg viewBox="0 0 880 280" role="img" aria-label="If CYPRESS_BROWSER is not set, the script reads the version from the Dockerfile and installs Chrome for Testing. If the binary is there it runs Chrome 156. If no version is found, or the install fails, it runs system Chrome with no message.">
+      <path class="edge" d="M102 80V112"/><path class="head" d="M97.5 112L102 120L106.5 112z"/>
+      <text class="note" x="102" y="140" text-anchor="middle">set: runs that browser</text>
+      <path class="edge" d="M200 50H262"/><path class="head" d="M262 45.5L270 50L262 54.5z"/>
+      <text class="note" x="214" y="40">not set</text>
+      <path class="edge" d="M496 50H558"/><path class="head" d="M558 45.5L566 50L558 54.5z"/>
+      <text class="note" x="514" y="40">found</text>
+      <path class="edge" d="M720 80V190"/><path class="head" d="M715.5 190L720 198L724.5 190z"/>
+      <text class="note" x="732" y="146">binary is there</text>
+      <path class="edge hot" d="M383 80V190"/><path class="head hot" d="M378 189L383 198L388 189z"/>
+      <path class="edge hot" d="M620 80V158H440V190"/><path class="head hot" d="M435 189L440 198L445 189z"/>
+      <text class="note" x="366" y="144" text-anchor="end">no version in file</text>
+      <text class="note" x="450" y="146">install fails, error hidden</text>
+      <g class="node"><rect x="4" y="20" width="196" height="60"/><text x="20" y="57">CYPRESS_BROWSER set?</text></g>
+      <g class="node"><rect x="270" y="20" width="226" height="60"/><text x="286" y="57">Read version from Dockerfile</text></g>
+      <g class="node"><rect x="566" y="20" width="220" height="60"/><text x="582" y="57">Install Chrome for Testing</text></g>
+      <g class="node"><rect x="560" y="200" width="316" height="66"/><text x="576" y="229">Runs Chrome 156</text><text class="sub" x="576" y="251">the same build as CI</text></g>
+      <g class="node bad"><rect x="150" y="200" width="330" height="66"/><text x="166" y="229">Runs system Chrome</text><text class="sub" x="166" y="251">prints nothing, dies on spec 2</text></g>
+    </svg>
+    <figcaption>Both failure paths land on system Chrome with no message. The code is lines 39 to 44 of run-specs.sh.</figcaption>
+  </figure>
+</div></section>
+
+<section><div class="w">
+  <h2>Four findings, one to fix now</h2>
+  <p class="intro">Each comment is ready to paste. Point at a finding to see its line in the change.</p>
+  <ol class="fl">
+    <li data-line="43"><span class="num">1</span>
+      <div><h3>The fallback is silent</h3><p class="where"><a href="https://github.com/acme/shop/blob/main/scripts/run-specs.sh">run-specs.sh, line 43</a><span class="sev">Nice to have</span></p></div>
+      <div class="say" data-copy="Copy comment"><p>[Nice to have] If the install fails we fall back to system Chrome and say nothing. That is the browser this change avoids, so the run dies on spec 2 with the old error and no hint why. Can we print one line to stderr when we fall back?</p></div>
+    </li>
+    <li data-line="42"><span class="num">2</span>
+      <div><h3>npx takes today's version</h3><p class="where"><a href="https://github.com/acme/shop/blob/main/scripts/run-specs.sh">run-specs.sh, line 42</a><span class="sev">Need to check</span></p></div>
+      <div class="say" data-copy="Copy comment"><p>[Need to check] `npx -y @puppeteer/browsers` takes the version npm has on the day of the run. Can we pin it here, or add it to the devDependencies of the e2e package?</p></div>
+    </li>
+    <li><span class="num">3</span>
+      <div><h3>The header misses the new variable</h3><p class="where"><a href="https://github.com/acme/shop/blob/main/scripts/run-specs.sh">run-specs.sh, line 7</a><span class="sev">Nice to have</span></p></div>
+      <div class="say" data-copy="Copy comment"><p>[Nice to have] The header lists the env vars the script reads. `CYPRESS_BROWSER` is new and is missing from that line.</p></div>
+    </li>
+    <li data-line="42"><span class="num">4</span>
+      <div><h3>sed reads the dots as wildcards</h3><p class="where"><a href="https://github.com/acme/shop/blob/main/scripts/run-specs.sh">run-specs.sh, line 42</a><span class="sev">Suggestion</span></p></div>
+      <div class="say" data-copy="Copy comment"><p>[Suggestion] sed reads the dots in the version as "any character". It works today. `cut -d' ' -f2-` gives the same path with no pattern.</p></div>
+    </li>
+  </ol>
+</div></section>
+
+<section class="grey"><div class="w">
+  <h2>Six lines added, one changed</h2>
+  <p class="file">scripts/run-specs.sh</p>
+  <div class="scroll" role="region" aria-label="The diff" tabindex="0">
+  <table class="diff"><tbody>
+    <tr class="hunk"><td></td><td></td><td>@@ -33,6 +33,16 @@ case "$MODE" in</td></tr>
+    <tr class="add" id="L39"><td class="n">39</td><td class="s">+</td><td>BROWSER=${CYPRESS_BROWSER:-}</td></tr>
+    <tr class="add" id="L40"><td class="n">40</td><td class="s">+</td><td>if [ -z "$BROWSER" ]; then</td></tr>
+    <tr class="add" id="L41"><td class="n">41</td><td class="s">+</td><td>  V=$(grep -o -m1 'chrome-[0-9][0-9.]*' Dockerfile 2&gt;/dev/null | cut -d- -f2)</td></tr>
+    <tr class="add" id="L42"><td class="n">42</td><td class="s">+</td><td>  [ -n "$V" ] &amp;&amp; BROWSER=$(npx -y @puppeteer/browsers install "chrome@$V" --path … | tail -1 | sed "s/^chrome@$V //")</td></tr>
+    <tr class="add" id="L43"><td class="n">43</td><td class="s">+</td><td>  [ -x "$BROWSER" ] || BROWSER=chrome</td></tr>
+    <tr class="add" id="L44"><td class="n">44</td><td class="s">+</td><td>fi</td></tr>
+    <tr class="hunk"><td></td><td></td><td>@@ -59,7 +69,7 @@ monitor() {</td></tr>
+    <tr class="del"><td class="n">62</td><td class="s">&minus;</td><td>npx cypress run --browser chrome --headless --spec "$SPECS" &gt; "$LOG" 2&gt;&amp;1; RC=$?</td></tr>
+    <tr class="add" id="L72"><td class="n">72</td><td class="s">+</td><td>npx cypress run --browser "$BROWSER" --headless --spec "$SPECS" &gt; "$LOG" 2&gt;&amp;1; RC=$?</td></tr>
+  </tbody></table>
+  </div>
+  <p class="aside">Line 42 is shortened here: the <code>--path</code> value and <code>2&gt;/dev/null</code> are cut. Comment lines 36 to 38 are left out.</p>
+</div></section>
+
+<section><div class="w">
+  <h2>What was checked</h2>
+  <div class="scroll" role="region" aria-label="Checks" tabindex="0">
+  <table class="tbl">
+    <thead><tr><th>Claim in the change</th><th>Result</th><th>Evidence</th></tr></thead>
+    <tbody>
+      <tr><td>The CI image pins a Chrome version the grep can read</td><td class="yes">Holds</td><td>Dockerfile line 1 in the e2e package pins <code>chrome-156.0.8078.47-1</code></td></tr>
+      <tr><td>The repo is on a Cypress older than 16.3.0</td><td class="yes">Holds</td><td>package.json line 118: <code>"cypress": "15.21.0"</code></td></tr>
+      <tr><td>The script runs from the folder that holds the Dockerfile</td><td class="yes">Holds</td><td>Line 25: <code>cd "$CYPRESS_DIR" || exit 2</code></td></tr>
+      <tr><td>Chrome 158 breaks Cypress 15 between specs</td><td class="open">Not checked</td><td>The upstream issue was not opened and the script was not run</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="aside">This page is an example made from a direct read of the diff. It is not a full review run: no specialist agents ran.</p>
+</div></section>
+</main>
+<footer class="foot"><div class="w"><p>Written by the agent on 27 Nov 2026 from the working-tree diff of run-specs.sh.</p></div></footer>

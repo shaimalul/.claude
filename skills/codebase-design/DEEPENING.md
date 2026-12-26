@@ -28,8 +28,7 @@ Third-party services you do not control: Stripe, Twilio, OpenAI. The deepened mo
 
 ## Seam Discipline
 
-- One adapter means a hypothetical seam. Two adapters means a real one. Do not introduce a port unless at least two adapters are justified, typically production plus test. A single-adapter seam is just indirection
-- Internal seams versus external seams. A deep module can have internal seams, private to its implementation and used by its own tests, as well as the external seam at its interface. Do not expose internal seams through the interface just because tests use them
+The one-adapter rule and internal versus external seams are Principles in [SKILL.md](./SKILL.md). Here they mean: do not introduce a port unless at least two adapters are justified (typically production plus test), and do not expose an internal seam through the interface just because tests use it.
 
 ## Testing Strategy: Replace, Do Not Layer
 

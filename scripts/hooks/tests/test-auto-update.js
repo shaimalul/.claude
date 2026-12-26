@@ -47,8 +47,8 @@ describe('HK-AU auto-update', () => {
     git(sandbox.home, 'clone', '-q', origin, upstream);
     git(upstream, 'checkout', '-q', '-b', 'main');
     publish(upstream, 'README.md', 'v1\n');
-    fs.rmSync(sandbox.claudeDir, { recursive: true, force: true });
-    git(sandbox.home, 'clone', '-q', '-b', 'main', origin, sandbox.claudeDir);
+    fs.rmSync(sandbox.configDir, { recursive: true, force: true });
+    git(sandbox.home, 'clone', '-q', '-b', 'main', origin, sandbox.configDir);
   });
 
   afterEach(() => sandbox.cleanup());
@@ -68,7 +68,7 @@ describe('HK-AU auto-update', () => {
   });
 
   test('HK-AU-03 skips a checkout that is not on main', () => {
-    git(sandbox.claudeDir, 'checkout', '-q', '-b', 'feature');
+    git(sandbox.configDir, 'checkout', '-q', '-b', 'feature');
     publish(upstream, 'rules/r.md', 'x\n');
     runUpdate(sandbox);
     assert.ok(!sandbox.exists('rules/r.md'));
@@ -84,15 +84,31 @@ describe('HK-AU auto-update', () => {
   });
 
   test('HK-AU-05 renders settings.json when the template changed upstream', () => {
-    publish(upstream, 'settings.template.json', JSON.stringify({ model: 'sonnet' }));
+    publish(upstream, 'settings.template.json', JSON.stringify({ hooks: { Stop: [] }, extra: 'x' }));
     runUpdate(sandbox);
-    assert.equal(JSON.parse(sandbox.read('settings.json')).model, 'sonnet');
+    assert.equal(JSON.parse(sandbox.read('settings.json')).extra, 'x');
+  });
+
+  test('HK-AU-08 tells the user to install dependencies when the lockfile changed upstream', () => {
+    publish(upstream, 'package-lock.json', '{}\n');
+    const { stderr } = runUpdate(sandbox);
+    assert.match(stderr, /npm --prefix ~\/\.claude ci --omit=dev/);
   });
 
   test('HK-AU-06 does nothing when already up to date', () => {
-    const before = git(sandbox.claudeDir, 'rev-parse', 'HEAD');
+    const before = git(sandbox.configDir, 'rev-parse', 'HEAD');
     const { stderr } = runUpdate(sandbox);
-    assert.equal(git(sandbox.claudeDir, 'rev-parse', 'HEAD'), before);
+    assert.equal(git(sandbox.configDir, 'rev-parse', 'HEAD'), before);
     assert.doesNotMatch(stderr, /Updated config/);
+  });
+
+  test('HK-AU-07 returns its notices so session-start can show them to the user', () => {
+    publish(upstream, 'skills/s/SKILL.md', 'x\n');
+    const { stdout } = spawnSync(process.execPath, ['-e', `console.log(JSON.stringify(require(${JSON.stringify(HOOK)}).run()))`], {
+      env: sandbox.env,
+      encoding: 'utf8',
+    });
+    const notices = JSON.parse(stdout.trim());
+    assert.ok(notices.some(notice => /Updated config \(1 commit: 1 skill\(s\)\)/.test(notice)), stdout);
   });
 });

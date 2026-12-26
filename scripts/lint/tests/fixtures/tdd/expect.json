@@ -1,0 +1,10 @@
+{
+  "src/cart/calculateTotal.test.ts.fixture": [
+    "claude-rules/no-internal-mock",
+    "claude-rules/descriptive-test-name",
+    "claude-rules/no-shared-test-state",
+    "claude-rules/no-internal-spy",
+    "claude-rules/no-focused-or-skipped-test",
+    "claude-rules/no-assertion-free-test"
+  ]
+}

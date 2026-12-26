@@ -43,7 +43,7 @@ Recognized domains: `frontend`, `backend`, `ai`, `devops`, `security`, `architec
 Use the **Agent tool** to invoke the appropriate specialist agent:
 
 **Agent tool invocation:**
-```
+```text
 subagent_type: {domain}-agent
 prompt: |
   You are the {domain} agent. Provide expert guidance on:

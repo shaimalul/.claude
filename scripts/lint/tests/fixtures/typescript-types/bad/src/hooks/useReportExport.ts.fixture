@@ -1,0 +1,24 @@
+import { useState } from 'react';
+
+import { reportService } from '../services/reportService';
+import type { IReport } from '../types/report';
+
+export const useReportExport = () => {
+  const [isExporting, setIsExporting] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
+
+  const exportReport = async (report: IReport) => {
+    setIsExporting(true);
+    try {
+      const response: any = await reportService.export(report.id);
+      return response.file as Blob;
+    } catch {
+      setHasFailed(true);
+      return null;
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  return { isExporting, hasFailed, exportReport };
+};

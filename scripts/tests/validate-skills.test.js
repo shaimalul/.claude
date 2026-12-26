@@ -1,12 +1,10 @@
 /**
- * SK: per-file validation of every SKILL.md.
+ * SK: per-file validation of every SKILL.md against the Claude Code skill
+ * contract: https://code.claude.com/docs/en/skills
  *
- * Frontmatter shape only. Cross-file concerns - name versus directory, model
- * tiers, base duplication - belong to validate-integrity.test.js so each rule
- * has exactly one home.
- *
- * `name` is optional per the skills reference: it defaults to the directory
- * name and only labels the skill in listings. It is validated when present.
+ * A skill whose `name` mismatches its directory, carries invalid characters, or
+ * overruns the length caps is dropped silently - no error, it simply never
+ * appears. These tests are the only warning you get.
  */
 
 const { test, describe } = require('node:test');
@@ -17,6 +15,24 @@ const { parseFrontmatter, KEBAB_RE } = require('../lib/skill-frontmatter');
 const { listSkills } = require('../lib/config-inventory');
 
 const LINE_WARN_THRESHOLD = 500;
+const NAME_MAX = 64;
+const DESCRIPTION_MAX = 1024;
+const SUPPORTED_KEYS = new Set([
+  'name',
+  'description',
+  'argument-hint',
+  'user-invocable',
+  'disable-model-invocation',
+  'context',
+  'agent',
+  'allowed-tools',
+  'disallowed-tools',
+  'model',
+  'effort',
+  'hooks',
+  'paths',
+  'when_to_use',
+]);
 
 const skills = listSkills();
 
@@ -61,6 +77,47 @@ describe('SK skill definitions', () => {
           assert.ok(!oversized);
         }
       );
+
+      test('SK-07 name matches the directory it lives in', () => {
+        assert.ok(parsed, 'frontmatter required');
+        assert.equal(
+          parsed.fields.name,
+          skill.dirName,
+          'a name that differs from the directory makes the skill fail to load silently'
+        );
+      });
+
+      test('SK-08 declares only keys the host understands', () => {
+        assert.ok(parsed, 'frontmatter required');
+        const unsupported = Object.keys(parsed.fields).filter(key => !SUPPORTED_KEYS.has(key));
+        assert.deepEqual(unsupported, [], `unsupported frontmatter: ${unsupported.join(', ')}`);
+      });
+
+      test('SK-10 a skill Claude loads by itself declares no allowed-tools', () => {
+        assert.ok(parsed, 'frontmatter required');
+        const userRunsIt = parsed.fields['disable-model-invocation'] === 'true';
+        assert.ok(
+          userRunsIt || !parsed.fields['allowed-tools'],
+          'allowed-tools makes the host ask before Claude loads the skill, so a skill that calls it stops; remove the line'
+        );
+      });
+
+      test('SK-11 a skill that cites config-authoring gives its full path', () => {
+        const text = lines.join('\n');
+        assert.ok(
+          !text.includes('`config-authoring`') || text.includes('~/.claude/rules/config-authoring.md'),
+          'that rule loads only inside ~/.claude, so a skill running in another project cannot see it; say what to do here, or give the path to read'
+        );
+      });
+
+      test('SK-09 stays within the name and description caps', () => {
+        assert.ok(parsed, 'frontmatter required');
+        assert.ok(parsed.fields.name.length <= NAME_MAX, `name exceeds ${NAME_MAX} characters`);
+        assert.ok(
+          parsed.fields.description.length <= DESCRIPTION_MAX,
+          `description exceeds ${DESCRIPTION_MAX} characters`
+        );
+      });
     });
   });
 });

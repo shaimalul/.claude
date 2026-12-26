@@ -1,0 +1,12 @@
+{
+  "src/components/OrderSummary/OrderSummary.test.tsx.fixture": [
+    "claude-rules/no-library-mock",
+    "claude-rules/no-internal-mock",
+    "claude-rules/no-fetch-mock",
+    "claude-rules/prefer-find-by",
+    "claude-rules/prefer-role-query",
+    "claude-rules/prefer-user-event",
+    "claude-rules/no-sleep-in-test",
+    "claude-rules/prefer-in-document"
+  ]
+}

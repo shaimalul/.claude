@@ -1,0 +1,19 @@
+import OpenAI from 'openai';
+import { Injectable } from '@nestjs/common';
+import { config } from '../config';
+import { OrderLookupService } from '../orders/order-lookup.service';
+
+@Injectable()
+export class SupportChatService {
+  private readonly client = new OpenAI({ apiKey: config.openai.apiKey });
+
+  constructor(private readonly orders: OrderLookupService) {}
+
+  async answer(messages: OpenAI.ChatCompletionMessageParam[]): Promise<string> {
+    const response = await this.client.chat.completions.create({ model: 'gpt-4o', messages, tools: config.ai.tools });
+    const call = response.choices[0]?.message.tool_calls?.[0];
+    if (!call) return response.choices[0]?.message.content ?? '';
+    const args = JSON.parse(call.function.arguments);
+    return JSON.stringify(await this.orders.lookup(args.orderId));
+  }
+}

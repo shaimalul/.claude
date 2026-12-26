@@ -31,7 +31,7 @@ I'll maintain refactoring continuity across sessions:
 - Commands: `resume`, `continue`, `status`, `new`
 
 **EXAMPLE OF CORRECT PATH USAGE:**
-```
+```text
 # CORRECT - looks in current project:
 Read refactor/state.json
 LS refactor
@@ -64,7 +64,7 @@ When faced with complex architectural refactoring:
 - Legacy system modernization
 
 **MANDATORY FIRST STEPS FOR SESSION CHECK:**
-```
+```text
 Step 1: Check for refactor directory in CURRENT directory
 Command: LS refactor
 
@@ -142,7 +142,7 @@ I'll create a detailed plan in `refactor/plan.md`:
 Based on detected file types, use the **Task tool** to consult the appropriate specialist:
 
 **For React/TypeScript files:**
-```
+```text
 subagent_type: frontend-agent
 prompt: |
   Recommend refactoring patterns for React/TypeScript code.
@@ -158,7 +158,7 @@ prompt: |
 ```
 
 **For Backend files:**
-```
+```text
 subagent_type: backend-agent
 prompt: |
   Recommend refactoring patterns for Node.js/backend code.
@@ -254,7 +254,7 @@ When you return and run `/refactor` or `/refactor resume`:
 - Maintain all refactoring decisions
 
 **Progress Example:**
-```
+```text
 RESUMING REFACTORING SESSION
 ├── Session: refactor_2025_08_02_1430
 ├── Progress: 12 of 20 tasks complete
@@ -267,14 +267,14 @@ Continuing from checkpoint...
 ## Practical Examples
 
 **Start Refactoring:**
-```
+```text
 /refactor                    # Analyze entire project
 /refactor src/components/    # Focus on specific directory
 /refactor UserService.ts     # Target single file
 ```
 
 **Session Control:**
-```
+```text
 /refactor resume    # Continue existing session
 /refactor status    # Check progress without continuing
 /refactor new       # Start fresh (archives existing)
@@ -282,7 +282,7 @@ Continuing from checkpoint...
 ```
 
 **Deep Validation & Enhancement Commands:**
-```
+```text
 /refactor finish    # Complete with full validation & behavior comparison
 /refactor enhance   # Deep analysis comparing original vs refactored
 /refactor verify    # Run original code, capture behavior, compare with new
@@ -303,7 +303,7 @@ Continuing from checkpoint...
 5. **Dead Code Detection** - Identify removable legacy code
 
 **De-Para Mapping:**
-```
+```text
 MIGRATION STATUS REPORT
 ├── Patterns Migrated: 45/48 (94%)
 ├── Files Updated: 67/70

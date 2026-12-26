@@ -1,0 +1,14 @@
+import styled from 'styled-components';
+
+export const Row = styled.div`
+  display: flex;
+  padding-inline: ${({ theme }) => theme.spacing.lg} ${({ theme }) => theme.spacing.sm};
+  ${({ theme }) => theme.typography.body}
+`;
+
+export const Badge = styled.span<{ $offset: number }>`
+  position: absolute;
+  inset-inline-start: ${({ $offset }) => $offset}px;
+  margin-inline-end: ${({ theme }) => theme.spacing.xs};
+  color: ${({ theme }) => theme.color.status.error};
+`;

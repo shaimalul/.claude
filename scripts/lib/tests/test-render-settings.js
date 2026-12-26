@@ -18,84 +18,98 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const { renderSettings } = require(path.join(__dirname, '..', 'render-settings.js'));
 
 const TEMPLATE = {
-  $schema: 'https://json.schemastore.org/claude-code-settings.json',
-  model: 'sonnet',
+  extra: 1,
   hooks: {
-    Stop: [{ hooks: [{ type: 'command', command: 'node __HOME__/.claude/scripts/hooks/stop.js' }] }],
+    Stop: [{ type: 'command', command: '__HOME__/.claude/scripts/hooks/run-node.sh __HOME__/.claude/scripts/hooks/stop.js' }],
   },
 };
 
 describe('renderSettings', () => {
   let home;
-  let claudeDir;
-  const settingsPath = () => path.join(claudeDir, 'settings.json');
-  const readSettings = () => JSON.parse(fs.readFileSync(settingsPath(), 'utf8'));
+  let configDir;
+  const outputPath = () => path.join(configDir, 'settings.json');
+  const readOutput = () => JSON.parse(fs.readFileSync(outputPath(), 'utf8'));
+  const writeOutput = value => {
+    fs.mkdirSync(path.dirname(outputPath()), { recursive: true });
+    fs.writeFileSync(outputPath(), typeof value === 'string' ? value : JSON.stringify(value));
+  };
 
   beforeEach(() => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'render-home-'));
-    claudeDir = path.join(home, '.claude');
-    fs.mkdirSync(path.join(claudeDir, 'scripts', 'hooks'), { recursive: true });
-    fs.writeFileSync(path.join(claudeDir, 'scripts', 'hooks', 'stop.js'), '');
-    fs.writeFileSync(path.join(claudeDir, 'settings.template.json'), JSON.stringify(TEMPLATE));
+    configDir = path.join(home, '.claude');
+    fs.mkdirSync(path.join(configDir, 'scripts', 'hooks'), { recursive: true });
+    fs.writeFileSync(path.join(configDir, 'scripts', 'hooks', 'stop.js'), '');
+    fs.writeFileSync(path.join(configDir, 'settings.template.json'), JSON.stringify(TEMPLATE));
   });
 
   it('generates settings.json with __HOME__ resolved when none exists', () => {
-    const { status } = renderSettings(claudeDir, home);
+    const { status } = renderSettings(configDir, home);
     assert.equal(status, 'generated');
-    assert.equal(readSettings().hooks.Stop[0].hooks[0].command, `node ${home}/.claude/scripts/hooks/stop.js`);
+    assert.equal(
+      readOutput().hooks.Stop[0].command,
+      `${home}/.claude/scripts/hooks/run-node.sh ${home}/.claude/scripts/hooks/stop.js`
+    );
   });
 
-  it('merges into an existing settings.json, keeping the user values', () => {
-    fs.writeFileSync(settingsPath(), JSON.stringify({ model: 'opus', userOnly: true }));
-    const { status } = renderSettings(claudeDir, home);
+  it('merges into an existing file, keeping the user values and hooks', () => {
+    writeOutput({ extra: 2, userOnly: true, hooks: { Stop: [{ type: 'command', command: 'echo mine' }] } });
+    const { status } = renderSettings(configDir, home);
     assert.equal(status, 'merged');
-    const settings = readSettings();
-    assert.equal(settings.model, 'opus');
-    assert.equal(settings.userOnly, true);
-    assert.equal(settings.hooks.Stop.length, 1);
-    assert.equal(settings.$schema, TEMPLATE.$schema);
+    const output = readOutput();
+    assert.equal(output.extra, 2);
+    assert.equal(output.userOnly, true);
+    assert.deepEqual(output.hooks.Stop.map(hook => hook.command).sort(), [
+      `${home}/.claude/scripts/hooks/run-node.sh ${home}/.claude/scripts/hooks/stop.js`,
+      'echo mine',
+    ].sort());
   });
 
-  it('regenerates from the template when settings.json is corrupt', () => {
-    fs.writeFileSync(settingsPath(), '{not json');
-    const { status } = renderSettings(claudeDir, home);
+  it('does not duplicate a template hook already present', () => {
+    renderSettings(configDir, home);
+    renderSettings(configDir, home);
+    assert.equal(readOutput().hooks.Stop.length, 1);
+  });
+
+  it('regenerates from the template when the output is corrupt', () => {
+    writeOutput('{not json');
+    const { status } = renderSettings(configDir, home);
     assert.equal(status, 'regenerated');
-    assert.equal(readSettings().model, 'sonnet');
+    assert.equal(readOutput().extra, 1);
   });
 
-  it('refuses, and leaves settings.json untouched, when the template is unreadable', () => {
-    fs.writeFileSync(path.join(claudeDir, 'settings.template.json'), '{broken');
-    fs.writeFileSync(settingsPath(), '{"model": "opus"}');
-    const { status, message } = renderSettings(claudeDir, home);
+  it('refuses, and leaves the output untouched, when the template is unreadable', () => {
+    fs.writeFileSync(path.join(configDir, 'settings.template.json'), '{broken');
+    writeOutput('{"extra": 7}');
+    const { status, message } = renderSettings(configDir, home);
     assert.equal(status, 'error');
     assert.match(message, /settings\.template\.json/);
-    assert.equal(readSettings().model, 'opus');
+    assert.equal(readOutput().extra, 7);
   });
 
   it('ends the written file with a newline', () => {
-    renderSettings(claudeDir, home);
-    assert.ok(fs.readFileSync(settingsPath(), 'utf8').endsWith('\n'));
+    renderSettings(configDir, home);
+    assert.ok(fs.readFileSync(outputPath(), 'utf8').endsWith('\n'));
   });
 
   it('does not re-add a template key the user deleted after it was offered', () => {
-    renderSettings(claudeDir, home);
-    const settings = readSettings();
-    delete settings.model;
-    fs.writeFileSync(settingsPath(), JSON.stringify(settings));
-    renderSettings(claudeDir, home);
-    assert.equal('model' in readSettings(), false);
+    renderSettings(configDir, home);
+    const output = readOutput();
+    delete output.extra;
+    writeOutput(output);
+    renderSettings(configDir, home);
+    assert.equal('extra' in readOutput(), false);
   });
 
   it('still adds a key the template gains later', () => {
-    renderSettings(claudeDir, home);
-    fs.writeFileSync(path.join(claudeDir, 'settings.template.json'), JSON.stringify({ ...TEMPLATE, newKey: 1 }));
-    renderSettings(claudeDir, home);
-    assert.equal(readSettings().newKey, 1);
+    renderSettings(configDir, home);
+    fs.writeFileSync(path.join(configDir, 'settings.template.json'), JSON.stringify({ ...TEMPLATE, newKey: 1 }));
+    renderSettings(configDir, home);
+    assert.equal(readOutput().newKey, 1);
   });
 
   it('treats an existing install without a record as already offered every current key', () => {
-    fs.writeFileSync(settingsPath(), JSON.stringify({ hooks: {} }));
-    renderSettings(claudeDir, home);
-    assert.equal('model' in readSettings(), false);
+    writeOutput({ hooks: {} });
+    renderSettings(configDir, home);
+    assert.equal('extra' in readOutput(), false);
   });
 });

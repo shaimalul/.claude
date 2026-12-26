@@ -1,0 +1,7 @@
+{
+  "src/components/TicketList/TicketList.tsx.fixture": [
+    "claude-rules/no-fetch-in-effect", "claude-rules/no-fetch-in-component", "claude-rules/no-direct-storage",
+    "claude-rules/no-classname-ternary", "claude-rules/no-hardcoded-options", "claude-rules/no-setter-prop",
+    "claude-rules/no-complex-jsx-prop"
+  ]
+}

@@ -1,393 +1,96 @@
 ---
 name: commit-all
 description: Review all changes and create grouped commits following Conventional Commits
-argument-hint: [--dry-run]
+argument-hint: "[--dry-run]"
+disable-model-invocation: true
 allowed-tools: Read, Grep, Glob, Bash, Edit, Write
 ---
 
 # Commit All Changes
 
-Intelligently review all uncommitted changes, group them by domain/type, and commit each group following Conventional Commits specification.
+Review every uncommitted change, group the changes by domain, and commit each group in Conventional Commits format.
 
-**Arguments:**
-- `--dry-run`: Preview the commit plan without actually committing
+Arguments: `--dry-run` shows the commit plan and commits nothing.
 
-## Phase 0: Branch Safety Check
+Enforced by scripts: [scripts/collect.sh](scripts/collect.sh) gathers the inputs, [scripts/check-plan.js](scripts/check-plan.js) fails a plan that drops, repeats, or invents a file, mixes tests with the code they cover, or breaks the commit message rules of `edit-content-guard.js` (`plan/*`), and prints the one commit chain; [scripts/report.sh](scripts/report.sh) writes the summary from `git log`. `S=~/.claude/skills/commit-all/scripts` below.
 
-Before doing anything else, get the current branch:
+## Phase 0: Collect And Check The Branch
 
-```bash
-git branch --show-current
-```
+Run `bash $S/collect.sh` in the repo, and note `git rev-parse HEAD` as the START point. It prints the branch, `protected=yes|no` (Branch Safety in `git-workflow`), the staged files, the status, and the diff of every tracked change and untracked file.
 
-Then use AskUserQuestion to ask:
+On `protected=no`, commit on the current branch. On `protected=yes`, ask with the question tool:
 
-Question: "You're on branch `<branch-name>`. Where should these commits go?"
-Header: "Branch"
-Options:
-- "Commit on `<branch-name>`" — proceed to Phase 1 on the current branch
-- "Create new branch" — ask for a branch name (suggest one based on the changes, e.g. `feat/add-auth` or `fix/db-timeout`), run `git checkout -b <name>`, then proceed to Phase 1
+- "Create new branch" (recommended): suggest a name from the changes (`feat/add-auth`, `fix/db-timeout`), ask for the name, run `git checkout -b <name>`
+- "Commit on `<branch>`": stay
 
-If the user picks "Create new branch", ask:
+Do not unstage anything yet: the user's own staging survives until they approve the plan. Under `--dry-run` nothing is ever reset.
 
-Question: "New branch name? (suggested: `<suggested-name>`)"
-Header: "Branch name"
+## Phase 1: Group The Changes
 
-Then run:
-```bash
-git checkout -b <chosen-name>
-```
+Read the whole diff from Phase 0, untracked files included, then group:
 
-Then proceed to Phase 0.5.
+1. By feature or domain first: files that work together commit together (a component, its hook, and its service are one `feat:` commit)
+2. Tests apart from implementation, in a `test:` commit
+3. Docs apart from code, in a `docs:` commit
+4. Config, dependency, and build changes together, in one `chore:` (or `build:`, `ci:`) commit
 
-## Phase 0.5: Reset Staged State
+The type says what the change does for a reader: `feat` adds behaviour, `fix` corrects it, `refactor` keeps it, `perf` speeds it up, `style` is formatting only. The types themselves live in `git-workflow` Commit Format. A message the guard accepts can still say nothing: `feat: stuff` passes the format and tells a reader nothing. Name what changed.
 
-Before analyzing changes, ensure a clean slate by checking and resetting any pre-staged files:
+## Phase 2: Doc Sync (only in repos with agent docs)
 
-```bash
-git diff --cached --name-only
-```
+Skip this phase when the repo has no `AGENTS.md`, project `CLAUDE.md`, `CONTEXT.md`, or `docs/` folder, and for a `docs:` group. Otherwise, for each group, BEFORE the plan, so every doc edit is in the plan the user approves:
 
-If this returns ANY files (anything is staged), unstage everything:
+1. Run `node $S/doc-inputs.js <files of the group>` ([scripts/doc-inputs.js](scripts/doc-inputs.js)) from the repo root. It prints each file's AGENTS.md and CLAUDE.md chain, the `docs/` files its paths map to, the files on glossary- or ADR-prone paths, the glossary, and the next ADR path. Read every doc it names
+2. Decide, from the diff only:
+   - Does the change add a pattern, rule, or convention no doc captures yet, or change how a documented rule works?
+   - Is there a new domain folder with no `AGENTS.md` where its siblings have one? A new one follows the shape of its siblings and links to its parent
+   - Do any `scripts/` need updating for new file patterns?
+   - Does the glossary need a new or changed term, or does the code use a term that conflicts with it (`domain-modeling` Consumer Rules)?
+   - Does a decision pass the three tests in `domain-modeling` ADR-FORMAT? Then offer an ADR at the next ADR path in the plan, the decision and rationale in one line. Write it only if the user accepts the plan with it. Never create one unasked
+3. Draft each doc change as a short before/after excerpt under its group in the plan: a surgical edit to the affected sections only. Write nothing yet
 
-```bash
-git reset
-```
+Never invent a rule the diff does not support. Most commits need no doc change: when every answer is no, go to Phase 3.
 
-This ensures all changes are analyzed together and grouped properly according to the commit plan. Proceed to Phase 1.
+## Phase 3: Plan And Confirm
 
-## Phase 1: Analyze All Changes
+Show the plan:
 
-Run these commands to understand the current state:
-
-1. **Get all changed files:**
-   ```bash
-   git status --porcelain
-   ```
-
-2. **Get staged changes:**
-   ```bash
-   git diff --cached --stat
-   ```
-
-3. **Get unstaged changes:**
-   ```bash
-   git diff --stat
-   ```
-
-4. **Get detailed diff for understanding changes:**
-   ```bash
-   git diff
-   git diff --cached
-   ```
-
-## Phase 2: Group Changes by Domain
-
-Analyze each changed file and group them based on:
-
-### Conventional Commits Prefix Rules
-
-| File/Change Pattern | Prefix | Description |
-|---------------------|--------|-------------|
-| New functionality, new features | `feat:` | A new feature |
-| Bug fixes, error corrections | `fix:` | A bug fix |
-| `*.md`, `*.txt`, JSDoc changes | `docs:` | Documentation only |
-| Config files, deps, build scripts | `chore:` | Maintenance tasks |
-| Code restructuring, no behavior change | `refactor:` | Code change that neither fixes nor adds |
-| `*.spec.ts`, `*.test.ts`, `__tests__/` | `test:` | Adding/correcting tests |
-| Performance improvements | `perf:` | Performance improvement |
-| `.github/workflows/*`, CI configs | `ci:` | CI/CD changes |
-| Formatting, whitespace only | `style:` | Formatting, missing semicolons |
-
-### Grouping Strategy
-
-1. **Group by feature/domain first** - Files that work together should be committed together
-   - Example: A new component + its hook + its service = one `feat:` commit
-
-2. **Separate tests from implementation** - Test files get their own `test:` commit
-
-3. **Separate docs from code** - Documentation changes get their own `docs:` commit
-
-4. **Group config changes together** - All config/chore changes in one `chore:` commit
-
-## Phase 3: Generate Commit Plan
-
-Present the commit plan to the user in this format:
-
-```
+```text
 ## Commit Plan
-
-Analyzing changes...
 
 Found [N] changed files across [M] groups:
 
----
-
-### Commit 1: [prefix]: [message under 60 chars]
+### Commit 1: [type]: [short imperative message]
 Files:
   - path/to/file1.ts (new|modified|deleted)
-  - path/to/file2.ts (new|modified|deleted)
+Docs: [doc edits from Phase 2, if any]
 
----
-
-### Commit 2: [prefix]: [message under 60 chars]
-Files:
-  - path/to/file3.ts (modified)
-
----
-
-[Continue for all groups...]
+### Commit 2: ...
 ```
 
-## Phase 4: User Confirmation
+Write it as JSON (`[{ "message": "...", "files": [...] }, { "skip": [...] }]`) and pipe it to `node $S/check-plan.js -`. Fix every `FAIL` line and run it again. Done when it exits 0 and prints the chain. A file left out on purpose goes on the skip list and under "Skipped" in the plan.
 
-After showing the plan, use the `AskUserQuestion` tool to confirm:
+Under `--dry-run`, stop here with "Dry run complete. No commits were created."
 
-**Question:** "Ready to create [N] commits. How would you like to proceed?"
-**Header:** "Confirm"
-**Options:**
-1. **Yes** - "Proceed with creating all commits as planned"
-2. **Improve** - "Suggest changes to the commit grouping or messages"
+Otherwise ask with the question tool: "Ready to create [N] commits. How would you like to proceed?" Options: "Yes" (recommended, creates all commits as planned) and "Improve" (change the grouping or messages, then show the plan and ask again).
 
-If `--dry-run` was specified, skip this step and show:
-```
-Dry run complete. No commits were created.
-```
+## Phase 4: Commit
 
-Based on response:
-- **Yes**: Continue to Phase 4.5 (AI Doc Sync) or Phase 5 (Execute Commits)
-- **Improve**: Ask user for specific changes, update plan, then ask again
-- **Other**: Handle user's custom input accordingly
+Write the approved doc changes, then run the chain `check-plan.js` printed, exactly as printed, in ONE shell call: `git-guardrails.js` asks the user once for the whole plan, and `edit-content-guard.js` checks the messages. The call was denied (no one could approve it, or the user said no): create nothing.
 
-## Phase 4.5: AI Doc Sync (optional)
+## Phase 5: Report And Hand Off
 
-Skip this phase entirely if:
-- `scripts/agent-compass.mjs` does not exist in the repo root, OR
-- The commit group type is `docs:` (it is already a doc change)
+Run `bash $S/report.sh <START> <N>` and show its table and its one closing line: all committed, landed some of N with what is left, or no commits created. Show skipped files separately.
 
-Otherwise, for each commit group — before staging its files — run the following steps:
+`git-guardrails` blocks every `git push` the agent runs, so the user always pushes. On a protected branch, say: "You're on a protected branch, so I won't suggest a push." Otherwise end with:
 
-### Step 1: Read the diff
+- To publish: `git push --set-upstream origin <current-branch>`, run by the user
+- Then, for a draft PR: run `/create-pr`. It owns the PR: draft only, the parent branch as base, the body from `pr-description`, and your confirmation before anything is posted
 
-Run `git diff HEAD -- <files-in-group>` to understand what actually changed. For untracked new files use `cat` to read them directly.
-
-### Step 2: Walk the CLAUDE.md chain
-
-For each file in the group, walk up the directory tree and collect every `CLAUDE.md` that governs it (stop at repo root). Read each one.
-
-### Step 3: Identify cross-cutting docs
-
-Based on file paths, identify relevant `docs/` files to read:
-
-| File Path Pattern | Doc to Read |
-|-------------------|-------------|
-| `packages/server/` or `packages/client/` | `docs/ARCHITECTURE.md` |
-| `*.test.*` or `*.spec.*` | `docs/TESTING.md` |
-| `packages/server/src/agents/` | `docs/AGENTS.md` |
-| `packages/server/src/workflows/` | `docs/WORKFLOWS.md` |
-| `k8s/` or `Dockerfile` or `.github/workflows/` | `docs/DEPLOYMENT.md` |
-| `packages/client/src/` | `docs/FRONTEND_COMPONENTS.md` |
-
-### Step 3.5: Check CONTEXT.md (glossary)
-
-If `CONTEXT.md` exists at repo root, read it. Then evaluate:
-
-- Does this change introduce a **new domain term** not in the glossary?
-- Does this change **modify the behavior** of an existing documented term?
-- Does the code use **terminology that conflicts** with the glossary?
-
-**Domain-critical paths** (more likely to affect glossary):
-
-| Path Pattern | Likely Terms Affected |
-|--------------|----------------------|
-| `**/agents/` | Agent, Agent prompt, Agent runtime |
-| `**/workflows/` | Workflow, Step, Workflow run |
-| `**/connectors/` | MCP Connector, Tool, Connector output |
-| `**/skills/` | Skill, Prompt fragment |
-| `**/types/` | Any domain type definitions |
-| `content/` | Agent prompt, Skill, Guardrails |
-
-If a glossary update is needed, add it to the docs to update in Step 5.
-
-### Step 3.6: Check for ADR-worthy decisions
-
-Evaluate if this change represents an **architectural decision** that warrants an ADR:
-
-**Architecture-critical paths:**
-
-| Path Pattern | Potential ADR Topic |
-|--------------|---------------------|
-| `packages/shared/src/external/` | Third-party integration choices |
-| `packages/client/src/design-system/` | UI library decisions |
-| New package in `packages/` | Package structure decisions |
-| Major refactor of domain folder | Domain boundary changes |
-| New `**/types/` files | Type system decisions |
-
-**ADR criteria** (all three must be true):
-1. Hard to reverse — the cost of changing later is meaningful
-2. Surprising without context — a future reader will wonder why
-3. Result of a real trade-off — there were genuine alternatives
-
-If an ADR is warranted:
-- Check `docs/adr/` for the highest existing number
-- Suggest creating `docs/adr/NNNN-<slug>.md` with the decision and rationale
-- Add to the docs to update in Step 5
-
-### Step 4: Reason and decide
-
-Using the diff and existing docs (including CONTEXT.md and ADR assessment), decide for each governing doc:
-
-- Does this change introduce a new pattern, rule, or convention not yet captured?
-- Does an existing rule need updating because the code now works differently?
-- Was a new domain folder created that has no `CLAUDE.md` yet?
-- Do any `scripts/` need updating to reflect new file patterns?
-- Does CONTEXT.md need new or updated terms? (from Step 3.5)
-- Does this warrant a new ADR? (from Step 3.6)
-
-If all answers are "no" — skip to Phase 5 immediately.
-
-### Step 5: Write/update docs
-
-- Use `Edit` to surgically update existing files — only the sections affected by this change
-- Use `Write` to create a new `CLAUDE.md` for a new domain (follow the structure of existing domain `CLAUDE.md` files; it must link to its parent `CLAUDE.md`)
-- Keep changes minimal — do not rewrite unrelated sections
-
-### Step 6: Stage doc changes
-
-```bash
-git add <updated-doc-files>
-```
-
-These files become part of the same commit group.
-
-### Rules
-
-- Only update docs when the change genuinely requires it — not every commit warrants a doc change
-- Never invent rules not supported by the actual diff
-- New domain `CLAUDE.md` must link to parent (required by agent-compass)
-
-## Phase 5: Execute Commits
-
-For each commit group, execute:
-
-```bash
-git add <file1> <file2> ...
-git commit -m "<prefix>: <message>"
-```
-
-**CRITICAL RULES:**
-1. **NO Claude signature** - Do NOT add any `Co-Authored-By` line
-2. **Use simple `-m` flag** - No HEREDOC needed for simple messages
-3. **Under 60 characters** - Total message must be under 60 chars
-4. **Imperative mood** - "add X" not "added X", "fix Y" not "fixed Y"
-5. **Lowercase prefix** - Always `feat:` not `Feat:`
-
-## Phase 6: Offer to Push or Create PR
-
-After all commits are created, use the `AskUserQuestion` tool with:
-
-**Question:** "Commits created. What would you like to do next?"
-**Header:** "Publish"
-**Options:**
-1. **Push directly** - "Run git push to publish commits to remote"
-2. **Create PR** - "Push and open a Pull Request on GitHub"
-3. **No** - "Leave commits local only"
-
-### If "Push directly":
-```bash
-git push
-```
-If push fails due to no upstream:
-```bash
-git push --set-upstream origin <current-branch>
-```
-
-### If "Create PR":
-
-First push the branch:
-```bash
-git push --set-upstream origin <current-branch>
-```
-
-Then create the PR on GitHub:
-- Auto-generate title from the most significant commit (usually the first `feat:` or `fix:` commit)
-- Auto-generate description listing all commits created in Phase 5
-- Detect default branch:
-  ```bash
-  git remote show origin | grep 'HEAD branch'
-  ```
-- Run:
-  ```bash
-  gh pr create \
-    --title "<auto-generated title>" \
-    --body-file "$BODY_FILE" \
-    --base <main-or-master>
-  ```
-
-> **Tip:** Wrap `gh pr create` in a script under `scripts/` and list it in `allowed-tools` in the skill frontmatter — Claude can then run it without a permission prompt on every invocation.
-
-**PR body format:**
-```
-## Summary
-- <bullet per commit: hash + message>
-
-## Test plan
-- [ ] Verify changes work as expected
-```
-
-## Phase 7: Report Summary
-
-After all commits are created, show:
-
-```
-## Commit Summary
-
-Created [N] commits:
-
-| # | Hash | Message |
-|---|------|---------|
-| 1 | abc1234 | feat: add user auth flow |
-| 2 | def5678 | test: add auth service tests |
-| 3 | ghi9012 | docs: update readme |
-
-All changes committed successfully.
-```
-
-If any files were skipped, show them separately.
-
-## Commit Message Examples
-
-**Good messages:**
-- `feat: add user authentication endpoint`
-- `fix: resolve null pointer in user service`
-- `docs: update api documentation`
-- `chore: update eslint configuration`
-- `refactor: extract validation logic`
-- `test: add unit tests for auth service`
-- `perf: optimize database queries`
-- `ci: add build stage to release workflow`
-- `style: format with prettier`
-
-**Bad messages (avoid):**
-- `feat: Added new feature` (past tense)
-- `FEAT: Add feature` (uppercase prefix)
-- `feat: add user authentication endpoint with proper validation and error handling` (too long)
-- `feat: stuff` (not descriptive)
-
-## Phase 7: Push Suggestion
-
-After the commit summary, check whether the current branch is a protected branch per `rules/git-workflow.md`:
-
-- **If on a protected branch** (and user confirmed committing there in Phase 0): explicitly tell the user "Skipping push offer — you're on a protected branch. Push manually if intended."
-- **If on a feature branch**: offer to push:
-  ```
-  Push changes to remote? Run: git push origin <branch-name>
-  ```
-
-NEVER push automatically — always ask. The user must explicitly authorize the push.
+Done when the hand-off is shown. This skill never pushes and never opens a PR.
 
 ## Error Handling
 
-- If no changes to commit: "No changes detected. Nothing to commit."
-- If git fails: Show error and stop
-- If user declines: "Commit cancelled. No changes were made."
+- No changes: "No changes detected. Nothing to commit."
+- A git command fails: show the error and stop
+- The user declines: "Commit cancelled. No changes were made."

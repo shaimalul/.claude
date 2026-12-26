@@ -12,22 +12,29 @@ function getHomeDir() {
   return os.homedir();
 }
 
-/**
- * Get the Claude config directory
- */
+/** Claude Code's user folder, which `CLAUDE_CONFIG_DIR` relocates for Claude Code itself */
 function getClaudeDir() {
-  return path.join(getHomeDir(), '.claude');
+  return process.env.CLAUDE_CONFIG_DIR || path.join(getHomeDir(), '.claude');
+}
+
+/**
+ * Get the config directory. `AGENT_CONFIG_DIR` points the hooks at another
+ * checkout of this repo, such as a worktree under test.
+ */
+function getConfigDir() {
+  return process.env.AGENT_CONFIG_DIR || getClaudeDir();
 }
 
 /**
  * Get the sessions directory
  */
 function getSessionsDir() {
-  return path.join(getClaudeDir(), 'sessions');
+  return path.join(getConfigDir(), 'sessions');
 }
 
 module.exports = {
   getHomeDir,
-  getClaudeDir,
-  getSessionsDir
+  getConfigDir,
+  getSessionsDir,
+  getClaudeDir
 };

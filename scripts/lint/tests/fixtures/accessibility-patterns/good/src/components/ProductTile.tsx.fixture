@@ -1,0 +1,8 @@
+type ProductTileProps = { name: string; image: string; onOpen: () => void };
+
+export const ProductTile = ({ name, image, onOpen }: ProductTileProps) => (
+  <button type="button" onClick={onOpen}>
+    <img src={image} alt="" />
+    <span>{name}</span>
+  </button>
+);

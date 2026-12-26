@@ -1,0 +1,29 @@
+@use 'styles/colors';
+@use 'styles/spacing';
+
+.title {
+  background: linear-gradient(90deg, colors.$purple-60, colors.$cyan-50);
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+.card {
+  padding: spacing.$lg;
+  border-inline-start: 4px solid colors.$purple-60;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 0 32px colors.$purple-60;
+}
+
+.orb {
+  filter: blur(80px);
+}
+
+.status-dot {
+  animation: ping 2s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .status-dot {
+    animation: none;
+  }
+}

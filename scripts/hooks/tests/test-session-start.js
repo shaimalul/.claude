@@ -44,4 +44,23 @@ describe('HK-SS session-start', () => {
     assert.match(stderr, /Package manager: yarn \(lock-file\)/);
     assert.doesNotMatch(stderr, /No package manager preference found/);
   });
+
+  // Exit-0 stderr never reaches the agent; only stdout additionalContext does.
+  test('HK-SS-04 hands the latest session and package manager to the agent', async () => {
+    sandbox.write('sessions/2026-01-01-abcd1234-session.tmp', 'notes');
+    fs.writeFileSync(path.join(project, 'yarn.lock'), '');
+    const { json } = await start();
+
+    assert.strictEqual(json?.hookSpecificOutput?.hookEventName, 'SessionStart');
+    assert.match(json.hookSpecificOutput.additionalContext, /2026-01-01-abcd1234-session\.tmp/);
+    assert.match(json.hookSpecificOutput.additionalContext, /Package manager: yarn/);
+  });
+
+  // session-end writes a template; until someone fills it in, pointing the agent at it wastes a read.
+  test('HK-SS-05 skips a session note that still holds the empty template', async () => {
+    sandbox.write('sessions/2026-01-01-abcd1234-session.tmp', '## Current State\n\n[Session context goes here]\n');
+    const { json } = await start();
+
+    assert.doesNotMatch(json?.hookSpecificOutput?.additionalContext ?? '', /session\.tmp/);
+  });
 });

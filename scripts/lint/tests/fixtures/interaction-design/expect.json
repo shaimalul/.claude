@@ -1,0 +1,12 @@
+{
+  "src/pages/segments/components/CreateSegmentForm/CreateSegmentForm.tsx.fixture": [
+    "claude-rules/form-submit-prevents-default",
+    "claude-rules/no-raw-error-message",
+    "claude-rules/icon-button-needs-name",
+    "claude-rules/button-has-type"
+  ],
+  "src/pages/segments/components/DeleteSegmentDialog/DeleteSegmentDialog.tsx.fixture": [
+    "claude-rules/dialog-has-name",
+    "claude-rules/button-has-type"
+  ]
+}

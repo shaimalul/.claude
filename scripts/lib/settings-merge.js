@@ -1,13 +1,12 @@
 /**
- * Smart merge for settings.template.json -> settings.json
+ * Smart merge for a settings template -> its rendered file (settings.template.json -> settings.json).
  *
- * Merges template settings into existing user settings without
- * overriding user customizations. New hooks/permissions are added,
- * existing user values are preserved.
+ * Merges template settings into existing user settings. Hooks the template
+ * owns follow the template; the user's own hooks, permissions and keys are kept.
  */
 
 const fs = require('fs');
-const { getEntryIdentity, repoScriptPath, templateIdentities } = require('./hook-identity');
+const { getEntryIdentity, entryCommand, repoScriptPath, templateIdentities } = require('./hook-identity');
 
 /**
  * Merge permissions.allow (union) and preserve user's defaultMode.
@@ -36,7 +35,8 @@ function mergePermissions(result, templateObj) {
 
 /**
  * Merge hooks by event type. Identifies hooks by script path.
- * Adds new template hooks, preserves user's existing hooks.
+ * A hook the template owns is refreshed to the template version in place;
+ * new template hooks are appended and user-only hooks are kept as they are.
  */
 function mergeHooks(result, templateObj, homeDir) {
   if (!templateObj.hooks) return;
@@ -46,29 +46,24 @@ function mergeHooks(result, templateObj, homeDir) {
   }
 
   for (const eventType of Object.keys(templateObj.hooks)) {
-    const templateEntries = templateObj.hooks[eventType];
-
-    if (!result.hooks[eventType]) {
-      result.hooks[eventType] = JSON.parse(JSON.stringify(templateEntries));
-      continue;
-    }
-
-    const existingEntries = result.hooks[eventType];
-
-    // Build identity set of existing hooks
-    const existingIds = new Set();
-    for (const entry of existingEntries) {
+    const byIdentity = new Map();
+    for (const entry of templateObj.hooks[eventType]) {
       const id = getEntryIdentity(entry, homeDir);
-      if (id) existingIds.add(id);
+      if (id) byIdentity.set(id, entry);
     }
 
-    // Add template hooks not already present
-    for (const templateEntry of templateEntries) {
-      const templateId = getEntryIdentity(templateEntry, homeDir);
-      if (templateId && existingIds.has(templateId)) continue;
-      if (!templateId) continue; // skip unidentifiable hooks
-      existingEntries.push(JSON.parse(JSON.stringify(templateEntry)));
+    const existingEntries = result.hooks[eventType] || [];
+    const seen = new Set();
+    const merged = existingEntries.map(entry => {
+      const id = getEntryIdentity(entry, homeDir);
+      if (!byIdentity.has(id)) return entry;
+      seen.add(id);
+      return JSON.parse(JSON.stringify(byIdentity.get(id)));
+    });
+    for (const [id, entry] of byIdentity) {
+      if (!seen.has(id)) merged.push(JSON.parse(JSON.stringify(entry)));
     }
+    result.hooks[eventType] = merged;
   }
 }
 
@@ -102,7 +97,7 @@ function pruneOrphanedLegacyHooks(result, templateObj, templateIds, homeDir) {
 function pruneMissingScriptHooks(result, templateIds, homeDir) {
   filterHooks(result, (eventType, entry) => {
     if (templateIds.has(getEntryIdentity(entry, homeDir))) return true;
-    const script = repoScriptPath(entry.hooks?.[0]?.command || '', homeDir);
+    const script = repoScriptPath(entryCommand(entry) || '', homeDir);
     return !script || fs.existsSync(script);
   });
 }
@@ -114,7 +109,7 @@ function pruneMissingScriptHooks(result, templateIds, homeDir) {
  * - User-only top-level keys preserved (feedbackSurveyState, etc.)
  * - permissions.allow: union
  * - permissions.defaultMode: user wins
- * - hooks: add new by script identity, keep user versions
+ * - hooks: template-owned hooks refreshed to the template version, new ones added, user-only hooks kept
  * - Orphaned hooks under a renamed/removed event type are dropped once the
  *   template's replacement is present
  * - Hooks whose repo script was deleted are dropped

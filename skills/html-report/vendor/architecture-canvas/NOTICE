@@ -1,0 +1,3 @@
+architecture-canvas from https://github.com/yulonghe97/draw-architecture at commit 0351ece (MIT), copied unchanged on 2026-12-10.
+html-report reads the template and runs scripts/validate.js; its own scripts/canvas.js applies the house look at build time.
+Left out: the npm installer (bin/cli.js), the publish workflow, evals, docs images, the artifact.cafe publishing step.

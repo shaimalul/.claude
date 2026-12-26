@@ -1,239 +1,119 @@
 ---
 name: quality-gate
-description: Run comprehensive quality checks including security, performance, and architecture compliance
-allowed-tools: Task, Bash, Read, Grep, Glob, TodoWrite
+description: Run quality checks (tests, types, lint, build, security, standards, architecture) and predict risks at scale. Use for a full quality sweep, or when an implementation ends.
 ---
 
 # Quality Gate
 
-Run comprehensive quality checks using specialist agents and automated tools.
+Automated checks by script, then specialist agents for what needs judgment, then risk predictions.
 
-## Instructions
+## Modes
 
-### Phase 1: Automated Checks
+| Mode           | When                                                         | Runs                        | Scope of Phases 2 and 3       |
+| -------------- | ------------------------------------------------------------ | --------------------------- | ----------------------------- |
+| On demand      | `/quality-gate` on its own                                   | Phases 1 to 4               | The whole codebase            |
+| End of a build | An implementation ends and no `/review` ran on its diff      | Phases 1 to 4               | The changed files and callers |
+| After Review   | The caller ran `/review` on this diff and passes its results | Phase 1 if needed, 3, and 4 | The changed files and callers |
 
-Run these bash commands in parallel:
+- Changed files: `bash ~/.claude/skills/quality-gate/scripts/changed-files.sh <start> [dirty paths file]` ([changed-files.sh](scripts/changed-files.sh), which diffs `<start>` against the working tree as [worktree-tree.sh](scripts/worktree-tree.sh) captures it, untracked files included), where `<start>` is the caller's start point, else the merge-base with the base branch, and the dirty paths are those the caller listed as dirty at its start point. Open every agent prompt with that list and "Check only these files"
+- After Review skips Phase 2: the review's Standards agents already checked this diff. It skips Phase 1 when the caller passes results for all four commands from after its last code change. It runs Phase 3 as ONE `architect-agent` prompt that covers the security, architecture, and performance predictions together
+
+## One Pass
+
+The gate runs once per call and is never looped. A Fail in Phase 1 or Phase 2 is the caller's to fix. Phase 3 predictions are report-only: they never block.
+
+An audit or a check that wants a dependency upgraded or added goes into the report as a recommendation; the gate leaves `package.json` and the tooling files as they are. `stop-gate.js` holds any such change nobody asked for until it is undone or named to the user.
+
+## Phase 1: Automated Checks
+
 ```bash
-npm test          # Run tests
-npx tsc --noEmit  # TypeScript check
-npm run lint      # Linting
-npm run build     # Build verification
+node ~/.claude/skills/quality-gate/scripts/run-checks.js --start=<start point> [--baseline=<baseline file>]
 ```
 
-### Phase 2: Agent-Based Analysis
+[run-checks.js](scripts/run-checks.js) runs test, type check, lint, build, and the config's lint CLI on what changed since the start point, skipping a step the project has no script for. With the caller's BASELINE (saved by the same script with `--save`) it marks each failure Pre-existing or NEW by its failure ID ([failure-ids.js](scripts/failure-ids.js)): only a NEW failure is a Fail, even inside a check that was already red.
 
-Use the **Task tool** to spawn specialist agents in parallel:
+## Phase 2: Agent-Based Analysis
 
-**Security Check:**
-```
+Spawn these in parallel with the subagent tool. Each returns a checklist with Pass/Fail per item and the violations found. Phase 1 already ran every enforced rule: no prompt repeats one.
+
+### Security
+
+```text
 subagent_type: security-agent
 prompt: |
-  Run security quality gate checks.
-
-  Review for:
-  - OWASP Top 10 compliance
-  - Secrets exposure (hardcoded tokens, passwords)
-  - Input validation on all endpoints
-  - SQL injection / XSS vulnerabilities
-  - Authentication/authorization issues
-  - Security headers configuration
-
-  Return a checklist with Pass/Fail for each item and notes on any issues.
+  Run security quality gate checks: OWASP Top 10, secrets exposure, input
+  validation on every endpoint, injection and XSS, authentication and
+  authorization, security headers.
 ```
 
-**Code Standards Check:**
-```
-subagent_type: frontend-agent (for React/TS) OR backend-agent (for Node.js)
+### Code Standards
+
+```text
+subagent_type: frontend-agent (React/TS) OR backend-agent (Node.js)
 prompt: |
-  Run CLAUDE.md compliance checks.
+  Run the standards checks a linter cannot. Read each owner now:
+  Architecture in `coding-style`, Modularity Rules in `CLAUDE.md`,
+  the judgment rules in Code Style of `coding-style`, `typescript-types`.
 
-  Verify:
-  - File length limits (150 lines max)
-  - Function length limits (30 lines max)
-  - Three-layer architecture followed
-  - Named exports (no default exports)
-  - No barrel files (index.ts)
-  - All imports at file top (no dynamic import() or require() inside functions/blocks)
-  - http-status-codes package used (no magic numbers)
-  - No type casting with `as`
-  - No `any` or `unknown` casting
-  - Optional params use `?` not `| undefined`
-  - Enums used instead of string literals for status comparisons
-  - No duplicate types (use indexed access patterns like `Type["property"]`)
-  - Type inheritance from source types (Pick, Omit, Partial)
-  
-  Single Source of Truth (SSOT):
-  - No duplicate constants (same value defined in multiple files)
-  - No duplicate logic (same calculation in multiple functions)
-  - No copied types (use indexed access Type["property"] or Pick/Omit)
-  - All enums defined once and imported, not string literals
-  - Configuration values in one location, not hardcoded
-  - No empty catch blocks (always log errors)
-  - Use `void` for ignored promises (not eslint-disable)
+  - SSOT: the same constant, logic, type, enum, or config value defined in
+    more than one place
   - No backward compatibility wrappers in new code
-
-  Boundary testing compliance:
-  - No vi.mock() of HTTP client libraries (axios, fetch, got, ky)
-  - No vi.mock() of internal services or repositories
-  - No vi.spyOn() on library methods (axios.get, prisma.user.findMany)
-  - HTTP mocking uses MSW (frontend) or nock (backend) at network boundary
-  - Tests pass the Library Swap Test (swap axios for fetch, tests still pass)
-
-  Design system detection:
-  - If a design system is in package.json, verify its components preferred over native HTML equivalents
-  - Component props match the library's documented API (not guessed)
-
-  For SCSS/CSS files:
-  - Spacing uses shared variables (not px) for margin, padding, width, height, gap, sizing
-  - No hardcoded px values for spacing/sizing properties - use design system variables
-  - Custom spacing values defined as SCSS variables
-  - Colors use design system palettes: UI tokens for UI, a separate categorical palette for charts
-  - When no exact palette color exists, closest matching color selected from palette
-  - NEVER use token names that don't exist in the package - all tokens verified against the design system source
-  - Typography prefers the design system scale; custom values only when no matching scale
-  - Logical CSS properties used (padding-inline-start, margin-inline-end, text-align: start) for RTL
-
-  Return a checklist with Pass/Fail for each item and specific violations found.
+  - Tests pass the Library Swap Test: they test behaviour at a boundary seam
+  - A design system in package.json: its components' props match the
+    library's documented API, not guessed
 ```
 
-**Architecture Check:**
-```
+### Architecture
+
+```text
 subagent_type: architect-agent
 prompt: |
-  Run architecture quality gate checks.
-
-  Review for:
-  - Proper layer separation
-  - No N+1 database queries
-  - Appropriate caching
-  - Scalability patterns
-  - Integration point robustness
-
-  Return a checklist with Pass/Fail for each item and architectural concerns.
+  Run architecture quality gate checks: layer separation, N+1 queries,
+  caching, scalability patterns, robustness at integration points.
 ```
 
-### Phase 3: Predictive Analysis
+## Phase 3: Predictive Analysis
 
-Use the **Task tool** to spawn prediction agents in parallel to identify potential future issues:
+Spawn one prediction agent per area in parallel (After Review: one `architect-agent` for all three). The prompt:
 
-**Security Risk Prediction:**
-```
-subagent_type: security-agent
+```text
+subagent_type: [security-agent | architect-agent | backend-agent or frontend-agent]
 prompt: |
-  Predict potential security issues in the codebase.
-
-  Look for:
-  - Input validation gaps that will be exploited
-  - Authentication weaknesses
-  - Exposed secrets or credentials
-  - Authorization bypass opportunities
-  - Security patterns that won't scale
-
-  For each prediction:
-  - Risk level (Critical/High/Medium/Low)
-  - Likelihood and timeline
-  - Prevention recommendations
+  Predict [area] issues that will hurt at scale in [scope].
+  - Security: validation gaps, auth weaknesses, exposed secrets, bypasses
+  - Architecture: patterns that break at 10x and 100x, tight coupling,
+    single points of failure, debt that compounds
+  - Performance: O(n^2) on hot paths, leaks, N+1 queries, missing caches
+  For each: risk level (Critical/High/Medium/Low), the scale or time at which
+  it breaks, and the remediation.
 ```
 
-**Architecture Risk Prediction:**
-```
-subagent_type: architect-agent
-prompt: |
-  Predict architectural issues that will cause problems at scale.
+## Phase 4: Report
 
-  Look for:
-  - Patterns that break at 10x, 100x scale
-  - Tight coupling blocking refactoring
-  - Single points of failure
-  - Technical debt accumulation
-
-  For each prediction:
-  - Risk level (Critical/High/Medium/Low)
-  - Scale threshold where this breaks
-  - Remediation recommendations
-```
-
-**Performance Risk Prediction:**
-```
-subagent_type: backend-agent (for backend) OR frontend-agent (for frontend)
-prompt: |
-  Predict performance issues that will degrade at scale.
-
-  Look for:
-  - O(n^2) algorithms in critical paths
-  - Memory leak patterns
-  - N+1 database queries
-  - Missing caching opportunities
-
-  For each prediction:
-  - Risk level and timeline
-  - Current vs 10x load impact
-  - Optimization recommendations
-```
-
-### Phase 4: Generate Report
-
-Aggregate all findings into a unified quality gate report.
-
-## Output Format
+Save any `## Memory Notes` an agent returns to `.claude/agent-memory/<agent-name>/MEMORY.md` in the project, and list the paths. Then:
 
 ```markdown
 ## Quality Gate Report
 
-### Summary
-- **Status**: PASS / FAIL / WARNINGS
-- **Automated Checks**: X/4 passed
-- **Security Issues**: X
-- **Code Standards Issues**: X
-- **Architecture Issues**: X
+Status: PASS | FAIL | WARNINGS
 
 ### Automated Checks
-| Check | Status | Notes |
-|-------|--------|-------|
-| Tests | Pass/Fail | ... |
-| TypeScript | Pass/Fail | ... |
-| Lint | Pass/Fail | ... |
-| Build | Pass/Fail | ... |
 
-### Security (security-agent)
-| Check | Status | Notes |
-|-------|--------|-------|
-| OWASP Top 10 | Pass/Fail | ... |
-| Secrets exposure | Pass/Fail | ... |
-| Input validation | Pass/Fail | ... |
+[run-checks.js output: one line per check, PASS / FAIL / PRE-EXISTING / SKIP, with each NEW failure]
 
-### Code Standards (frontend/backend-agent)
-| Check | Status | Notes |
-|-------|--------|-------|
-| File length | Pass/Fail | ... |
-| Three-layer arch | Pass/Fail | ... |
-| Export patterns | Pass/Fail | ... |
-| Optional param syntax | Pass/Fail | ... |
-| Enums vs strings | Pass/Fail | ... |
-| Empty catch blocks | Pass/Fail | ... |
-| Floating promises | Pass/Fail | ... |
+### Security, Code Standards, Architecture
 
-### Architecture (architect-agent)
-| Check | Status | Notes |
-|-------|--------|-------|
-| Layer separation | Pass/Fail | ... |
-| Query optimization | Pass/Fail | ... |
+| Agent | Check | Status | Notes |
+| ----- | ----- | ------ | ----- |
 
 ### Predictive Analysis
 
-| Area | Risk | Timeline | Impact | Mitigation |
-|------|------|----------|--------|------------|
-| Security | ... | ... | ... | ... |
-| Architecture | ... | ... | ... | ... |
-| Performance | ... | ... | ... | ... |
-
-**Timeline View:**
-- **Now**: [Issues needing immediate attention]
-- **1-3 months**: [Issues emerging soon]
-- **3-6 months**: [Issues at growth scale]
+| Area | Risk | When it breaks | Impact | Mitigation |
+| ---- | ---- | -------------- | ------ | ---------- |
 
 ### Recommendations
-1. [Critical fixes required]
-2. [High priority improvements]
-3. [Nice to have enhancements]
+
+1. Fixes required (every Fail)
+2. Improvements worth tracking
+3. Checks to add: each mechanical issue an agent found that no check caught, per Deterministic First in `CLAUDE.md`
 ```

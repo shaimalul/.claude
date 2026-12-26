@@ -1,0 +1,17 @@
+interface BrandLogoProps {
+  size: number;
+}
+
+export function BrandLogo({ size }: BrandLogoProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <defs>
+        <linearGradient id="paint0_linear" x1="0" y1="0" x2="24" y2="24">
+          <stop stopColor="currentColor" />
+          <stop offset="1" stopColor="currentColor" stopOpacity="0.4" />
+        </linearGradient>
+      </defs>
+      <circle cx="12" cy="12" r="10" fill="url(#paint0_linear)" />
+    </svg>
+  );
+}

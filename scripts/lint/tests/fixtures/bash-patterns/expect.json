@@ -1,0 +1,5 @@
+{
+  "scripts/rollback-release.sh.fixture": [
+    "sh/env-bash", "sh/mktemp-cleanup", "sh/local-vars", "sh/double-brackets", "sh/errors-to-stderr", "sh/unset-test"
+  ]
+}

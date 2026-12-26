@@ -113,7 +113,16 @@ function countInFile(filePath, pattern) {
   return matches ? matches.length : 0;
 }
 
+/** Write through a temp file and a rename, so a parallel reader never sees half a file */
+function writeFileAtomic(filePath, content, mode) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  const temp = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+  fs.writeFileSync(temp, content, mode === undefined ? undefined : { mode });
+  fs.renameSync(temp, filePath);
+}
+
 module.exports = {
+  writeFileAtomic,
   ensureDir,
   findFiles,
   readFile,

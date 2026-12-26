@@ -6,170 +6,30 @@ user-invocable: false
 
 # Architect Skill
 
-Apply these patterns when making system design decisions, reviewing architecture, or documenting technical choices.
+How to reach a system design decision. The pattern catalogue (monolith, microservices, event-driven, CQRS, saga, outbox, circuit breaker, caching, sharding) is general knowledge: this skill holds only how to choose and what to write down.
 
-Detailed implementations are in the reference directory:
+Vocabulary and neighbours: deep modules and seams are `codebase-design`, one way per concern and finished transitions are `coherence`, ADRs and the glossary are `domain-modeling` (its ADR-FORMAT and `scripts/check-domain-docs.js`), moving between technologies is `migration-patterns`. Checks hold the code-level edges: `layer-boundaries`, `no-data-access-in-controller`, `no-query-in-loop`.
 
-- [reference/patterns.md](reference/patterns.md) - Monolith, microservices, event-driven, and CQRS pattern details
-- [reference/reliability.md](reference/reliability.md) - Caching, database scaling, saga, circuit breaker, retry, health checks
+## Deciding
 
----
+1. Requirements first. Functional needs, constraints, and the non-functional requirements as NUMBERS: peak users and RPS, uptime (99.9% is 8.76 hours of downtime a year), P95 and P99 latency, data volume per day, compliance (SOC2, GDPR). "Fast" and "scalable" are not requirements; ask for the number before recommending
+2. Name the trade-off of every option: consistency vs availability, complexity vs flexibility, build vs buy. A recommendation with no stated cost is not a decision
+3. Fit the team, not the diagram. The simplest pattern that meets the numbers wins: a modular monolith until independent deploys or scaling are a measured need; microservices only with teams to own them and clear boundaries. Tech chosen to learn it is resume-driven
+4. Prefer the dominant model the system already has (`coherence` Coherence Check). A new one is a transition with an owner and an end
+5. Record it when it passes the three ADR tests
 
-## System Design Framework
+## Judgment Calls
 
-When analyzing any system design problem:
+- Data ownership: each service owns its data; a database two services write is a distributed monolith in waiting
+- Failure modes: for every remote call, say what happens when it is slow, down, or answers twice. Timeouts, retries with backoff and jitter, idempotency, and a degraded mode are decided per call, not added everywhere
+- Abstractions: write it twice before abstracting (the rule of three). Abstract only when the pattern is stable, the result is simpler, and a new team member would understand it; otherwise keep it duplicated a while longer, unless it is a single fact (SSOT)
+- Sync vs async: synchronous calls for a reply the caller needs now; events when consumers may grow or the producer must not wait. Events are past-tense facts (`OrderPlaced`), versioned for schema change
 
-1. Requirements Analysis: Functional (features), Non-Functional (quality attributes), Constraints (limits)
-2. Trade-off Analysis: CAP theorem, consistency vs availability, complexity vs flexibility, build vs buy
+## Before A Design Review
 
-### Non-Functional Requirements (NFRs) Template
-
-| NFR | Question | Metric |
-|-----|----------|--------|
-| Scalability | How many concurrent users? | Target: X users, Y RPS |
-| Availability | What uptime is required? | Target: 99.9% (8.76h downtime/year) |
-| Latency | What response time is acceptable? | P95 < 200ms, P99 < 500ms |
-| Throughput | How many requests per second? | Target: X RPS |
-| Data Volume | How much data stored/processed? | X GB/day, Y TB total |
-| Security | What compliance is required? | SOC2, GDPR, HIPAA |
-
-## Architecture Decision Records (ADRs)
-
-Always document significant decisions using ADRs.
-
-### ADR Template
-
-```markdown
-# ADR-001: [Short Title]
-
-## Status
-[Proposed | Accepted | Deprecated | Superseded by ADR-XXX]
-
-## Context
-[What is the issue that we're seeing that motivates this decision?]
-
-## Decision
-[What is the change that we're proposing and/or doing?]
-
-## Consequences
-
-### Positive
-- [Benefit 1]
-
-### Negative
-- [Drawback 1]
-
-### Risks
-- [Risk and mitigation]
-```
-
-## Architecture Pattern Selection
-
-| Pattern | Best For | Avoid When | Complexity |
-|---------|----------|------------|------------|
-| Monolith | Small teams, MVPs, simple domains | Need independent scaling | Low |
-| Microservices | Large teams, complex domains | Small team, unclear boundaries | High |
-| Event-Driven | Async workflows, decoupling | Simple CRUD, strong consistency | Medium |
-| Serverless | Variable load, event handlers | Long-running, predictable load | Medium |
-
-Detailed pattern descriptions with diagrams: [reference/patterns.md](reference/patterns.md)
-
-## Scalability Decision Matrix
-
-| Strategy | Use When | Limitations |
-|----------|----------|-------------|
-| Vertical | Quick fix, stateful apps | Hardware limits, cost |
-| Horizontal | Stateless services, high load | Complexity, state management |
-| Caching | Read-heavy, expensive queries | Invalidation complexity |
-| Sharding | Large datasets, write-heavy | Cross-shard queries |
-
-## Integration Patterns
-
-### Synchronous Communication
-
-| Protocol | Best For | Trade-offs |
-|----------|----------|------------|
-| REST | CRUD, public APIs | Verbose, no streaming |
-| gRPC | Internal services, streaming | Binary, requires tooling |
-| GraphQL | Flexible clients, aggregation | Complexity, caching harder |
-
-### Asynchronous Communication
-
-| Pattern | Use Case |
-|---------|----------|
-| Message Queue (SQS, RabbitMQ) | Point-to-point, work distribution |
-| Pub/Sub (Kafka, SNS) | Fan-out, multiple consumers |
-| Event Stream (Kafka, Kinesis) | Event sourcing, replay capability |
-
-Detailed implementations (saga, outbox, circuit breaker, retry, health checks): [reference/reliability.md](reference/reliability.md)
-
-## Design Patterns
-
-### Strategy Pattern for Complex Conditionals
-
-When you see nested if/else or switch statements with item-type-specific logic:
-
-```typescript
-interface ItemUpdater {
-  update(item: Item): void;
-}
-
-const getUpdater = (type: string): ItemUpdater => {
-  const updaters: Record<string, ItemUpdater> = {
-    'special': new SpecialItemUpdater(),
-  };
-  return updaters[type] ?? new NormalItemUpdater();
-};
-
-// Clean usage
-items.forEach(item => getUpdater(item.type).update(item));
-```
-
-**When to use:** Multiple item types with different behaviors, substantial per-type logic, new types likely, need independent testing.
-
-### AHA - Avoid Hasty Abstractions
-
-Start with WET (Write Everything Twice), move to DRY only when patterns are stable.
-
-**The Rule of Three:**
-- First time: Write the code
-- Second time: Note the duplication, but write it again
-- Third time: Now consider abstracting (patterns are clearer)
-
-**Decision Framework:**
-1. Will this abstraction simplify the codebase?
-2. Is the pattern stable and unlikely to diverge?
-3. Would a new team member understand it easily?
-4. If "no" to any - keep code WET
-
-## Checklists
-
-### Before Design Review
-- [ ] NFRs documented with specific metrics
-- [ ] Trade-offs explicitly stated
-- [ ] ADR written for significant decisions
-- [ ] Component diagram created
-
-### Architecture Quality
-- [ ] Single responsibility per service/module
-- [ ] Loose coupling between components
-- [ ] Data ownership is clear (no shared databases)
-- [ ] Failure modes identified and handled
-
-### Scalability
-- [ ] Horizontal scaling path identified
-- [ ] Caching strategy defined
-- [ ] Database scaling approach documented
-- [ ] Load testing plan exists
-
-### Reliability
-- [ ] Circuit breakers for external calls
-- [ ] Retry logic with backoff
-- [ ] Health checks implemented
-- [ ] Graceful degradation defined
-
-### Observability
-- [ ] Metrics collected (latency, errors, throughput)
-- [ ] Distributed tracing configured
-- [ ] Logging standards followed
-- [ ] Alerting thresholds defined
+- [ ] NFRs written with numbers
+- [ ] Trade-offs of each option stated
+- [ ] Data ownership clear for every store
+- [ ] Failure handling decided for every remote call
+- [ ] Scaling path and observability (metrics, tracing, alerts) named
+- [ ] ADR drafted for each decision that passes the three tests

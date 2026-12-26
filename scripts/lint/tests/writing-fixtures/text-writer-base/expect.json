@@ -1,0 +1,6 @@
+{
+  "bad/incident-update.txt": {
+    "args": [],
+    "rules": ["tw/ai-phrase", "tw/label", "tw/dash", "tw/word-swap", "tw/emoji"]
+  }
+}

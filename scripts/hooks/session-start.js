@@ -4,56 +4,59 @@
  *
  * Cross-platform (Windows, macOS, Linux)
  *
- * Runs when a new Claude session starts. Checks for recent session
- * files and notifies Claude of available context to load.
+ * Runs when a new agent session starts. Pulls config updates, upserts the
+ * shared MCP servers (ensure-mcp-servers.js), then hands the
+ * agent the latest session notes and the project's package manager as
+ * additionalContext, and shows update notices to the user as a systemMessage.
+ * Stderr on exit 0 reaches neither, so it only carries diagnostics.
  */
 
 const { getSessionsDir } = require('../lib/paths');
-const { findFiles, ensureDir } = require('../lib/files');
-const { log } = require('../lib/hook-io');
+const { findFiles, ensureDir, readFile } = require('../lib/files');
+const { isEmptyNote } = require('../lib/session-note');
+const { log, output } = require('../lib/hook-io');
 const { getPackageManager, getSelectionPrompt } = require('../lib/package-manager');
 const { run: runAutoUpdate } = require('./auto-update');
 const { run: ensureMcpServers } = require('./ensure-mcp-servers');
 
-async function main() {
-  // Auto-pull config updates (throttled, safe to call every session)
-  runAutoUpdate();
-
-  // Ensure team MCP servers are present in ~/.claude.json
-  ensureMcpServers();
-
+/** Lines of context for the agent: latest session notes and package manager */
+function sessionContext() {
   const sessionsDir = getSessionsDir();
-
-  // Ensure directories exist
   ensureDir(sessionsDir);
+  const context = [];
 
-  // Check for recent session files (last 7 days)
-  // Match both old format (YYYY-MM-DD-session.tmp) and new format (YYYY-MM-DD-shortid-session.tmp)
   const recentSessions = findFiles(sessionsDir, '*-session.tmp', { maxAge: 7 });
-
   if (recentSessions.length > 0) {
     const latest = recentSessions[0];
     log(`[SessionStart] Found ${recentSessions.length} recent session(s)`);
     log(`[SessionStart] Latest: ${latest.path}`);
+    if (!isEmptyNote(readFile(latest.path))) {
+      context.push(`Latest session notes (read if the task continues earlier work): ${latest.path}`);
+    }
   }
 
-  // Note: Skills are now loaded via the normal skill system.
-  // Learnings are integrated into existing domain skills (styling-rtl, react-component, etc.)
-
-  // Detect and report package manager
   const pm = getPackageManager();
   log(`[SessionStart] Package manager: ${pm.name} (${pm.source})`);
-
-  // If package manager was detected via fallback, show selection prompt
+  context.push(`Package manager: ${pm.name} (${pm.source})`);
   if (pm.source === 'fallback' || pm.source === 'default') {
     log('[SessionStart] No package manager preference found.');
     log(getSelectionPrompt());
   }
-
-  process.exit(0);
+  return context;
 }
 
-main().catch(err => {
+function main() {
+  const notices = runAutoUpdate();
+  ensureMcpServers();
+  const context = sessionContext();
+  output({
+    ...(notices.length > 0 && { systemMessage: notices.join('\n') }),
+    hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: context.join('\n') },
+  });
+}
+
+try {
+  main();
+} catch (err) {
   console.error('[SessionStart] Error:', err.message);
-  process.exit(0); // Don't block on errors
-});
+}

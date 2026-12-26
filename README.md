@@ -1,473 +1,201 @@
-# Claude Code Config
+# Claude Code Configuration
 
-A personal Claude Code configuration. Provides 49 skills (20 user-invocable), 11 specialist agents, 8 rule files, and automated hooks for daily development workflows.
+A personal Claude Code setup installed at `~/.claude`: global standards, rules, skills, agents, hooks, a lint layer, tests, and evals. It is built on [mattpocock/skills](https://github.com/mattpocock/skills).
 
----
+## Setup
 
-## Getting Started
+Needs Git, Claude Code, Node 24 ([.nvmrc](.nvmrc) pins the version), and a `gh` login with the `repo` scope.
 
-### Prerequisites
+A new machine with no `~/.claude`:
 
-- Claude Code CLI installed (macOS, Linux, WSL: `curl -fsSL https://claude.ai/install.sh | bash`)
-- Node.js 18+ (for hook scripts)
-- GitHub account, with the `gh` CLI installed and authenticated
-
-### Installation
-
-Pick the scenario that matches your setup:
-
-#### A) `~/.claude` does not exist (never used Claude Code)
-
-```bash
-git clone <your-repo-url> ~/.claude
+```sh
+git clone <repository-url> ~/.claude
+cd ~/.claude && nvm install
+bash scripts/setup.sh
 ```
 
-#### B) `~/.claude` exists without git (used Claude Code before)
+A machine that already has a `~/.claude`: run `git init` in it (skip this when it is already a repository), point `origin` at this repository, `git fetch origin`, then `git checkout -t origin/main`. Git refuses when it would overwrite a file of yours: move that file away first. Then run `scripts/setup.sh`.
 
-```bash
-cd ~/.claude
-git init
-git remote add origin <your-repo-url>
-git fetch origin
-git checkout -t origin/main -f
-```
+`setup.sh` does three things:
 
-#### C) `~/.claude` exists with git (previous install attempt)
+- Installs the lint hooks' packages (`npm ci --omit=dev`)
+- Renders `settings.json` from [settings.template.json](settings.template.json) with `merge-settings.js`, replacing `__HOME__` with your home folder. If the file exists it asks: merge (default, keeps your own keys), overwrite, or skip
+- Marks the hook `.sh` scripts executable
 
-```bash
-cd ~/.claude
-git remote set-url origin <your-repo-url>
-git fetch origin
-git checkout -t origin/main -f
-```
+No token file is needed: the skills reach GitHub through `gh`, which keeps its token in the OS keychain. Never put a token in a file here or pass one as a command-line argument.
 
-> The `-f` flag is safe - all Claude Code runtime files are in `.gitignore` so your personal settings, cache, and history are preserved.
+## How It Works
 
-#### Then run setup (all scenarios)
+- `CLAUDE.md` and the rules with no `paths` load on every turn. The other rules load when a matching file is in play
+- You run a command (a user-invocable skill). It loads into the chat and hands work to agents
+- Each agent runs in its own context and loads the pattern skills listed in its `## Skills` section
+- Bases and primitives hold shared text, so no skill repeats another
+- Hooks are small scripts Claude Code runs around each tool call and turn. They check the work whether or not anyone remembers the rule
 
-```bash
-# 1. Run the setup script (generates settings.json)
-bash ~/.claude/scripts/setup.sh
+A personal skill, agent, or rule that should stay out of git takes the `p-` prefix (`skills/p-my-patterns/`, `agents/p-my-agent.md`, `rules/p-my-rules.md`).
 
-# 2. Run `gh auth login` (stores a GitHub token in your OS keychain)
+## Changing a Rule
 
-# 3. Verify
-cd ~/your-project && claude
-```
+Run `/improve-claude "<the rule>"`. One rule can touch the standards, an agent, a skill, and a check; the command finds the one owner, turns the rule into a script when a script can check it, and points the other files at it. `config-edit-guard.js` asks you before any managed file is edited. A typo fix and `p-*` files need no command.
 
-The setup script generates `settings.json` from `settings.template.json`, replacing path placeholders with your home directory. Both `settings.json` and `settings.local.json` are gitignored so your personal settings never conflict with the repo.
+## Skills (65)
 
-### GitHub Access
+### Commands (29)
 
-No token file is needed. `/review`, `/resolve-pr`, `/pr-description`, `/split-changes`, and `/wayfinder` all go through the `gh` CLI, which uses the token `gh auth login` stores in your OS keychain. Grant it the `repo` scope. Never put a token in a file in this repo or pass one as a command-line argument.
+🔒 starts only when you type it; the rest can also start when your request matches.
 
----
-
-## Personal Customization (p- prefix)
-
-Most files in this repo are tracked in git. To add personal skills, agents, or rules that stay out of version control, use the `p-` prefix - these are gitignored:
-
-```
-skills/review/SKILL.md       <- Company (tracked in git)
-skills/p-my-patterns/        <- Personal (gitignored)
-
-agents/mastermind-agent.md         <- Company (tracked in git)
-agents/p-my-agent.md         <- Personal (gitignored)
-
-rules/coding-style.md        <- Company (tracked in git)
-rules/p-my-rules.md          <- Personal (gitignored)
-```
-
----
-
-## Contributing - The `/improve-claude` Rule
-
-### Never Edit Config Files Directly
-
-This is the single most important rule for contributors. All configuration files in this repo are interconnected - a single rule might live in `CLAUDE.md`, a rule file, an agent file, and a skill file simultaneously. Editing one file directly creates drift and broken sync across the system.
-
-**Protected files (NEVER edit directly):**
-- `CLAUDE.md` - global code standards
-- `rules/*.md` - coding style, testing, security, git workflow, model selection, performance
-- `agents/*.md` - specialist agent definitions
-- `skills/*/SKILL.md` - skill and pattern library definitions
-
-**Always use `/improve-claude` instead:**
-
-```bash
-# Adding a new coding standard
-/improve-claude "never use console.log in production - use a structured logger"
-
-# Adding a security rule
-/improve-claude "always sanitize user input before database queries"
-
-# Adding a testing convention
-/improve-claude "mock external services at the service boundary, not inside components"
-```
-
-### Why `/improve-claude` Exists
-
-Without it, adding a rule like "always use http-status-codes" would require you to manually find and update every relevant file - `CLAUDE.md`, `rules/coding-style.md`, `backend-agent.md`, `js-backend-patterns` skill, `quality-gate` skill checklist, and possibly more. Miss one, and Claude gets inconsistent guidance depending on which file it reads.
-
-`/improve-claude` solves this by:
-
-1. **Auto-categorizing** your instruction (frontend, backend, security, testing, etc.)
-2. **Resolving all target files** that need the rule - not just one, but every file where it belongs
-3. **Searching for duplicates** before adding anything, so you never get conflicting rules
-4. **Deciding the right split** between skills, agents, and rules - it knows whether a pattern belongs in a skill file (code examples), an agent file (domain expertise), or a rule file (enforcement checklist)
-5. **Generating code examples** (Bad/Good patterns) automatically from your plain-English instruction
-6. **Updating dependent skills** like `quality-gate` checklists that reference the rule
-
-### When to Use `/improve-claude`
-
-| Scenario                                      | Action                                             |
-| --------------------------------------------- | -------------------------------------------------- |
-| New coding standard or convention             | `/improve-claude "your rule"`                      |
-| Learning from a code review                   | `/improve-claude "pattern we discovered"`          |
-| Adding a security checklist item              | `/improve-claude "security requirement"`           |
-| New testing convention                        | `/improve-claude "testing pattern"`                |
-| Updating agent behavior                       | `/improve-claude "agent should do X"`              |
-| Adding a quality gate check                   | `/improve-claude "check for X in reviews"`         |
-| Fixing a typo in one file                     | Edit directly (single-file typo fixes are allowed) |
-| Editing `p-*` personal files                  | Edit directly (personal files are yours)           |
-| Editing `scripts/`, `README.md`, `.gitignore` | Edit directly (code/infra/docs are not config)     |
-
-### What Happens If You Edit Directly
-
-Claude is configured with a `config-edit-guard` hook that will **stop you and ask** if you try to edit a protected file without going through `/improve-claude`. This is intentional - it prevents accidental sync breakage.
-
-If you see this warning, stop and use `/improve-claude` instead. The only exception is single-file typo or formatting-only fixes.
-
----
-
-## Permission Modes
-
-The default permission mode is `acceptEdits` - Claude can edit files but prompts for Bash commands and other potentially dangerous tools.
-
-To use bypass mode (no prompts), create a personal override:
-
-```bash
-# Create your personal settings.local.json (not tracked in git)
-# Edit ~/.claude/settings.local.json and change:
-"defaultMode": "bypassPermissions"
-```
-
-Note: The git-guardrails hook still blocks dangerous git commands regardless of permission mode.
-
----
-
-## System Overview
-
-The setup follows a three-tier architecture where Skills orchestrate Agents, which load pattern libraries.
-
-```
-CLAUDE.md (Code Standards)
-    |
-    v
-SKILLS (55) -------> AGENTS (11) -------> PATTERN LIBRARIES (29)
-/review              mastermind-agent      react-component
-/plan-task           frontend-agent        js-backend-patterns
-/plan-to-docs        backend-agent         security-patterns
-/find-bug            bug-finder-agent      testing-patterns
-...                  ...                   ...
-    |                                          |
-    +-- Extends --> BASES (2)                  |
-    |               review-base, plan-base     |
-    +-- cites -----> PRIMITIVES (4) <----------+
-                    grilling, domain-modeling,
-                    codebase-design, tdd
-    |
-    v
-LEARNING LOOP (Auto-improvement)
-Reviews -> Learn -> Update configs
-```
-
-### How It Works
-
-1. User invokes a skill (e.g., `/review`)
-2. Skill spawns relevant agents (e.g., security-agent, frontend-agent)
-3. Agents load pattern libraries (e.g., react-component, security-patterns)
-4. Agents analyze code using skill patterns
-5. Results aggregated and returned to user
-6. Learning loop extracts patterns to improve configuration
-
-### Skills vs. Agents
-
-These are two distinct mechanisms, not variations of the same thing:
-
-- **Invoking a skill** (`Skill` tool, or typing `/<skill-name>`) loads the SKILL.md body as plain text
-  into the *current* conversation - no new context, no new model. When a skill like `/review`
-  appears to "spin up specialist agents," that's not the skill mechanism forking; it's prose
-  inside the skill body instructing Claude to call the `Agent`/`Task` tool per specialist.
-- **Spawning an agent** (`Agent`/`Task` tool with a `subagent_type`) starts a genuinely separate
-  process: its own model tier, its own tool allowlist, its own conversation history, and skills
-  preloaded from its frontmatter. It reports back a summary; intermediate tool calls aren't
-  visible. `CLAUDE.md` loads into every spawned agent unconditionally, regardless of its
-  frontmatter `skills:` list - that list only adds domain skills on top of the shared floor.
-
-Two frontmatter switches control skill visibility:
-
-| Frontmatter | Effect |
+| Command | What it does |
 | --- | --- |
-| `disable-model-invocation: true` | Only a human-typed `/<skill-name>` can invoke it - the `Skill` tool itself refuses the call. Used by skills with real side effects (`commit-all`, `plan-task`, `refactor`, etc.) |
-| `user-invocable: false` | Hidden from the `/` menu, but Claude can still load it via the `Skill` tool. Used by pure pattern-library skills meant to be loaded silently when relevant. |
+| `/plan-task` 🔒 | Plan a task that fits one session: domain docs, specialists, a grill, agreed seams, a goldfish review |
+| `/plan-to-docs` 🔒 | The same planning, written as phase docs in the project's `ai_plans/` |
+| `/plan-test` 🔒 | The same planning, aimed at tests: edge cases and failure modes |
+| `/wayfinder` 🔒 | Chart a foggy effort as a map of decision tickets, then resolve one per session |
+| `/implement-phase` 🔒 | Build one phase test-first, review it, run the quality gate, update later phases |
+| `/build-feature` 🔒 | Build an approved plan with the specialist agents |
+| `/quality-gate` | Tests, types, lint, build, plus security and architecture checks and predicted risks |
+| `/review` | Review a branch or PR on two axes (standards, spec), audit changed tests, learn |
+| `/review-test` | Audit test files for anti-patterns |
+| `/fix-review` 🔒 | Fix every finding in a review report, test-first |
+| `/resolve-pr` 🔒 | Answer a PR's review threads: plan, fix, reply, resolve |
+| `/find-bug` | Build a loop that goes red on the bug, then find the root cause |
+| `/viva` 🔒 | Get quizzed on your own diff before others review it |
+| `/refactor` 🔒 | Restructure frontend code without changing what it does |
+| `/remove-comments` 🔒 | Strip comments that say nothing |
+| `/commit-all` 🔒 | Group changes into Conventional Commits |
+| `/split-changes` 🔒 | Split a branch into branches by domain |
+| `/merge-branches` 🔒 | Merge the reviewed domain branches back together |
+| `/pr-description` | Write a PR description from the branch's commits |
+| `/create-pr` 🔒 | Open a draft PR with `gh` after you confirm |
+| `/consult` 🔒 | Ask one specialist agent |
+| `/research` | Read primary sources in a background agent and write down the cited findings |
+| `/prototype` | Build a throwaway prototype that answers one design question |
+| `/message-writer` | Write a Slack message, comment, or email that sounds like you |
+| `/html-report` | Write a report, recap, research answer, or diagram as an offline HTML page |
+| `/map-project` | Map a repo, a plan, or a decision into an offline page designed with you, view by view |
+| `/cook` 🔒 | Run a long visual build against reference images, round after round, while you are away |
+| `/extract-learning` | Save a lesson from the session into the file that owns it |
+| `/improve-claude` 🔒 | Change a rule across every config file it touches |
 
-### Hooks
+### Bases (3) and Primitives (7)
 
-Hooks are real child processes Claude Code spawns around tool calls and turn boundaries -
-independent of what Claude decides to do, not a prompt it might or might not follow:
+Loaded by other skills, never run directly.
 
-```
-Your turn:  message -> [PreToolUse per tool call] -> tool runs -> [PostToolUse]
-                                                                        |
-Turn ends:  [Stop - can block and force continuation] ------------------
-Session:    [SessionStart on open] ... [SessionEnd on close]
-```
+- Bases: `plan-base` (the planning flow), `review-base` (review rules and routing), `text-writer-base` (human voice)
+- Primitives: `grilling`, `domain-modeling`, `codebase-design`, `coherence`, `tdd`, `writing-for-agents`, `visual-loop`
 
-The learning loop runs on the `Stop` hook: `evaluate-session.js` scores the turn's transcript
-and recommends `/extract-learning` when a threshold is hit. That skill writes
-`~/.claude/.config-edit-unlocked`, which lets `config-edit-guard.js` permit one window of
-writes to protected files before the lock is removed.
+### Pattern Libraries
 
----
+Load when their topic comes up.
 
-## Skills Reference
+- Frontend: `react-component`, `useeffect-patterns`, `refactoring-patterns`, `typescript-types`, `design-system-patterns`, `styling-rtl`, `storybook-story`, `ui-taste`, `accessibility-patterns`, `interaction-design`
+- Backend: `js-backend-patterns`, `api-design`, `database-patterns`, `npm-package-patterns`
+- Infra: `docker-patterns`, `terraform-patterns`, `aws-eks-patterns`, `cicd-patterns`, `bash-patterns`
+- AI: `llm-integration`, `prompt-engineering`
+- Cross-cutting: `security-patterns`, `testing-patterns`, `architect`, `migration-patterns`, `no-comments`
 
-### User-Invocable Skills
+## Agents (11)
 
-These are slash commands developers invoke manually via the `/` menu. Type `/` in Claude Code to see them.
+| Agent | Role |
+| --- | --- |
+| `mastermind-agent` | Plans and builds features by delegating to the specialists |
+| `frontend-agent` | React, TypeScript, components |
+| `backend-agent` | Node.js, NestJS, APIs, databases |
+| `ai-agent` | LLM integration, prompts, RAG |
+| `devops-agent` | Docker, Terraform, Kubernetes, CI/CD |
+| `security-agent` | OWASP, auth, secrets (advisory) |
+| `architect-agent` | System design, ADRs (advisory) |
+| `product-agent` | Product strategy, prioritization (advisory) |
+| `ux-agent` | Accessibility, interaction patterns |
+| `bug-finder-agent` | Root cause of a bug, flake, or slowdown |
+| `pr-resolver-agent` | Answers and resolves PR review threads |
 
-23 user-invocable skills.
+Agents keep notes in the project's `.claude/agent-memory/<agent>/`. Model tiers live in [rules/models.md](rules/models.md). An advisory agent cannot edit files, so it returns a `## Memory Notes` section for the caller to save.
 
-| Skill                            | Description                                         | Spawns Agents                                                           |
-| -------------------------------- | --------------------------------------------------- | ----------------------------------------------------------------------- |
-| **Code Review**                  |                                                     |                                                                         |
-| `/review [pr-url]`               | Two-axis review of the diff: Standards and Spec     | security, architect, bug-finder, frontend, backend, ux, devops, ai (based on files) + a Spec sub-agent |
-| `/review-test [path]`            | Audit tests for anti-patterns and Library Swap failures | None                                                                |
-| `/fix-review [report]`           | Fix every finding in a review report, test-first    | None                                                                    |
-| `/resolve-pr <url>`              | Analyze PR review threads, plan responses, fix code | pr-resolver-agent                                                       |
-| **Planning & Development**       |                                                     |                                                                         |
-| `/plan-task [description]`       | Plan a task: domain docs, agents, grill, seams      | mastermind-agent                                                        |
-| `/wayfinder [idea \| map]`       | Chart a foggy multi-session effort as a map of decision tickets, then resolve one per session | research subagents (worktree-isolated) |
-| `/plan-to-docs [description]`    | Plan as vertical-slice phase docs in `ai_plans/`    | mastermind-agent                                                        |
-| `/research [question]`           | Read primary sources in a background agent, write cited findings | general-purpose (background)                                   |
-| `/prototype [question]`          | Throwaway logic demo or UI variants to answer one design question | None                                                          |
-| `/implement-phase <phase.md>`    | Build one phase test-first, cascade to later phases | mastermind-agent -> specialists                                         |
-| `/plan-test [path]`              | Design edge cases and failure modes before testing  | None                                                                    |
-| `/build-feature`                 | Execute planned feature                             | mastermind-agent -> specialists                                         |
-| `/refactor`                      | Intelligent refactoring engine                      | frontend/backend agents                                                 |
-| **Quality & Analysis**           |                                                     |                                                                         |
-| `/quality-gate`                  | Run comprehensive quality checks                    | security, architect                                                     |
-| `/find-bug [context]`            | Build a red-capable loop, then diagnose to root cause | bug-finder-agent                                                      |
-| **Git & Commits**                |                                                     |                                                                         |
-| `/commit-all`                    | Group commits by Conventional Commits               | None                                                                    |
-| `/pr-description`                | Generate PR description from changes                | None                                                                    |
-| `/split-changes [--push] [--pr]` | Split branch into domain-focused branches           | None                                                                    |
-| `/merge-branches <branches...>`  | Merge reviewed domain branches                      | None                                                                    |
-| **Consultation**                 |                                                     |                                                                         |
-| `/consult [domain]`              | Consult specific specialist agent                   | Specified agent                                                         |
-| **Utilities**                    |                                                     |                                                                         |
-| `/improve-claude [rule]`         | Update Claude configuration                         | None                                                                    |
-| `/extract-learning [topic]`      | Extract session knowledge as reusable skill         | None                                                                    |
-| `/remove-comments`               | Remove obvious comments                             | None                                                                    |
+## Rules (8)
 
----
+| Rule | Loads | Covers |
+| --- | --- | --- |
+| `git-workflow` | Every turn | Commit and push allowed, `/commit-all` for grouped commits, branches, writes to shared systems |
+| `performance` | Every turn | Context and compaction |
+| `security` | Every turn | Secrets, what to do when a security issue turns up |
+| `config-authoring` | Config files | Managed files, skill bases, agent Memory Protocol, Markdown style |
+| `models` | Config files | Model tiers by alias, never a pinned version |
+| `coding-style` | TS, JS, CSS, SCSS files | Three-layer architecture, naming, immutability, styling |
+| `testing` | Test files and source files | TDD, boundary mocking, coverage |
+| `python` | Python files | Virtualenv and version discipline |
 
-## Specialist Agents
+## Hooks
 
-### 11 Specialist Agents
+Registered in [settings.template.json](settings.template.json). Node hooks run through `run-node.sh`, which finds the nvm Node because hooks start without nvm on PATH.
 
-| Agent             | Expertise                                          | Color  |
-| ----------------- | --------------------------------------------------- | ------ |
-| mastermind-agent  | Orchestrator - delegates to specialists            | purple |
-| frontend-agent    | React, TypeScript, hooks, state, components        | blue   |
-| backend-agent     | Node.js, NestJS, Express, APIs, databases          | green  |
-| security-agent    | OWASP Top 10, auth, vulnerabilities, secrets       | red    |
-| architect-agent   | System design, ADRs, scalability, integration      | purple |
-| devops-agent      | Docker, Terraform, CI/CD, infrastructure           | orange |
-| ai-agent          | LLM integration, prompts, RAG, embeddings, streaming | cyan   |
-| ux-agent          | Accessibility, WCAG 2.1, ARIA, interactions        | pink   |
-| product-agent     | Product strategy, prioritization, metrics, PRDs    | cyan   |
-| bug-finder-agent  | Feedback-loop construction, root cause analysis    | yellow |
-| pr-resolver-agent | Analyze PR discussions, plan and execute responses | orange |
+| Event | Script | What it does |
+| --- | --- | --- |
+| SessionStart | `session-start.js` | Runs `auto-update.js` and `ensure-mcp-servers.js`, then gives Claude the latest session note and the package manager |
+| SessionEnd | `session-end.js` | Writes a session note file in `sessions/` |
+| Stop | `stop-gate.js` | Keeps the turn going while an edited file breaks a rule, a test was removed, a "tests pass" claim has no test run after the last edit, new logic has no test change, or a dependency or tooling file changed that nobody asked for; lets go after 3 blocks in a row |
+| Stop | `evaluate-session.js` | Suggests `/extract-learning` when the session scores past [config/continuous-learning.json](config/continuous-learning.json) |
+| PreToolUse | `config-edit-guard.js` | Asks you before an edit to a managed config file |
+| PreToolUse | `git-guardrails.js` | Blocks merges, deletes, and destructive git and infra commands (also inside scripts); asks before a history rewrite and the other shared writes. Both lists live in `git-workflow` |
+| PreToolUse | `edit-content-guard.js` | Blocks a hand edit to a lockfile or a `package.json` dependency field, a secret written into a file, a malformed commit message, and Python outside a virtualenv; keeps each file's pre-edit text for the lint hooks |
+| PreToolUse | `skill-gate.js` | Stops the first write of each kind of file until the skill that owns it is loaded, once per skill and session; [skill-routes.js](scripts/lib/skill-routes.js) holds the list |
+| PostToolUse | `lint-on-edit.js` | Lints each file an edit wrote and hands the problems the edit added back to Claude |
+| Stop, Notification, PreToolUse | `play-sound.sh` | Plays a system sound when a turn ends or Claude needs you (macOS) |
 
-Colors distinguish agents when several run in parallel (e.g. `/review` spawning up to 6-8 at once). `architect-agent` and `mastermind-agent` share purple, and `ai-agent`/`product-agent` share cyan, and `devops-agent`/`pr-resolver-agent` share orange, since none of those pairs co-spawn with each other in the same review.
+The three guards fail closed: a payload they cannot read, a crash, or a missing Node denies the tool call. A session in `bypassPermissions` or `dontAsk` mode is your choice to work without prompts, so there a guarded write runs with no prompt, while the blocks still hold ([scripts/lib/ask-gate.js](scripts/lib/ask-gate.js)).
 
-Auto-loaded skills are deliberately NOT listed here. Each agent's `skills:` frontmatter is the single source of truth; a copy in this README would drift. To see what any agent loads:
+`auto-update.js` runs only on `main`, at most every 12 hours: it fetches `origin/main`, fast-forwards (stashing local changes), and re-renders `settings.json` when the template changed.
 
-```bash
-grep -Hn '^skills:' agents/*.md
-```
+## Rule Enforcement
 
----
+Rules a script can check live in scripts, not in prose: Deterministic First in `CLAUDE.md` owns the principle, and every stage below keeps the checks running. [scripts/lint/](scripts/lint/) holds an ESLint setup with its own plugin, `eslint-plugin-react-hooks`, and `eslint-plugin-jsx-a11y-x` (the eslint-community fork that supports ESLint 10; [a11y.js](scripts/lint/a11y.js)): the coding, TypeScript, React, accessibility, design-system, backend, security, LLM, layer, and test rules. Each [plugin rule](scripts/lint/plugin/rules/) is one file that loads itself and declares where it runs (`meta.scope`); built-in rules and limits are set in [config.js](scripts/lint/config.js) and [limits.js](scripts/lint/limits.js). Exceptions are built in by file pattern (framework files may default-export, tests may cast); inline `eslint-disable` comments are ignored. [file-rules/](scripts/lint/file-rules/) checks CSS and SCSS (also inside styled-components), Dockerfiles, GitHub workflows, Terraform, Kubernetes manifests, a published `package.json`, bash scripts, and Python; [md-rules.js](scripts/lint/md-rules.js) checks the Markdown agents read. At the end of the turn, the project's own ESLint, `tsc`, ruff, and ShellCheck run too, when the project has them ([project-linters.js](scripts/lint/project-linters.js)).
 
-## Pattern Libraries
+Shell commands go through [command-rules.js](scripts/lib/command-rules.js) and [npm-registry.js](scripts/lib/npm-registry.js) in `edit-content-guard.js`: Python only inside a virtualenv, no credential captured into a shell variable, Conventional Commits messages, the registry token passed on npm commands that reach the private scope, and no `npm publish` while an emitted `.d.ts` names an undeclared module ([dts-deps.js](scripts/lint/dts-deps.js), also runnable by hand).
 
-### Auto-Loaded Pattern Libraries (Do Not Invoke)
+A check reports only what an edit added: each file is compared with its text before the session first edited it. `lint-on-edit.js` reports after each edit; `stop-gate.js` re-checks at the end of the turn, together with the project's own ESLint and `tsc` on the changed lines; the three run side by side, and the session's first TypeScript edit starts `tsc` in the background so its incremental run is warm by then ([tsc-warm-up.js](scripts/lint/tsc-warm-up.js)). Both start the linter in a worker process only when the call wrote a lintable file; without `node_modules` they tell you to run `npm --prefix ~/.claude ci --omit=dev` and let the agent go on. Run the same checks by hand or in a project's CI:
 
-These skills are NOT developer commands. Claude loads them automatically when relevant context is detected (e.g., writing React code triggers `react-component`). They don't appear in the `/` menu (`user-invocable: false`). 29 in total, of which `improve-claude` is the one exception that is also user-invocable.
-
-**Frontend (9):** react-component, refactoring-patterns, useeffect-patterns, styling-rtl, storybook-story, design-system-patterns, typescript-types, testing-patterns, no-comments
-
-**Backend (3):** js-backend-patterns, api-design, database-patterns
-
-**DevOps (5):** docker-patterns, terraform-patterns, cicd-patterns, aws-eks-patterns, bash-patterns
-
-**Security (1):** security-patterns
-
-**Architecture (2):** architect, npm-package-patterns
-
-**Design (2):** accessibility-patterns, interaction-design
-
-**Workflow (2):** migration-patterns, no-comments
-
-### Bases and Primitives
-
-A **base** owns the shared content of a skill family; consumers declare `Extends: <base>` and carry only overrides. A **primitive** owns one concept outright and is cited by name from anywhere.
-
-| Skill | Kind | Owns |
-| ----------------- | --------- | ------------------------------------------------------------- |
-| `review-base` | base | Prefixes, severity, agent routing, the fixed point, the two axes, the Fowler smell baseline, review machinery |
-| `plan-base` | base | Domain discovery, mastermind invocation, plan format, seams under test, the planning grill |
-| `grilling` | primitive | The decision-tree interview: rounds over the frontier, recommended answer, facts looked up not asked, the stop option |
-| `domain-modeling` | primitive | `CONTEXT.md` glossary format, ADR format and the 3-of-3 gate, lazy creation, consumer rules |
-| `codebase-design` | primitive | Deep modules: module, interface, depth, seam, adapter, leverage, locality |
-| `tdd` | primitive | The red-green-refactor loop, what a good test is, seams, test anti-patterns |
-| `writing-for-agents` | primitive | How to write any agent-read document: pointers, the two loads, hierarchy, completion criteria, leading words, pruning |
-
----
-
-## Hooks & Notifications
-
-| Hook         | Script                       | Purpose                                                                       |
-| ------------ | ---------------------------- | ----------------------------------------------------------------------------- |
-| SessionStart | `session-start.js`           | Auto-pull config updates (12h throttle), load context, detect package manager |
-| SessionEnd   | `session-end.js`             | Persist session state                                                         |
-| Stop         | `play-sound.sh done`         | Plays a "turn finished" sound                                                 |
-| Stop         | `evaluate-session.js`        | Trigger learning extraction if 10+ messages                                   |
-| Notification | `play-sound.sh notify`       | Plays a "Claude needs you" sound (permission prompt, question, idle)          |
-| PreToolUse   | `git-guardrails.js`          | Block dangerous git commands                                                  |
-
-Hook paths are configured via `settings.template.json` with `__HOME__` placeholders, resolved by `scripts/setup.sh` during installation.
-
-### Sounds
-
-Both hooks run the same script with a different argument: `play-sound.sh done` or `play-sound.sh notify`. The script always plays a local system sound directly - no external notifier app is involved.
-
-macOS only: `Submarine.aiff` for `done`, `Glass.aiff` for `notify` (both under `/System/Library/Sounds/`), played via `afplay`. No WAV files are bundled in this repo - there is no `assets/sounds/` directory or generator script. To change a sound, edit the `afplay` path directly in `play-sound.sh`.
-
----
-
-## Rules
-
-8 always-loaded rule files in `rules/`:
-
-| Rule              | Purpose                                                    |
-| ----------------- | ---------------------------------------------------------- |
-| `agents.md`       | External fact verification before asserting an identifier  |
-| `coding-style.md` | Immutability, file limits, naming conventions              |
-| `git-workflow.md` | Conventional commits, PR process                           |
-| `testing.md`      | TDD, seams, test anti-patterns, 80% coverage               |
-| `models.md`       | Model tier SSOT - per-agent/skill assignment, no versions  |
-| `performance.md`  | Context management, compaction, build troubleshooting      |
-| `python.md`       | Virtualenv discipline, version pinning, quality checklist  |
-| `security.md`     | OWASP checklist, secret management                         |
-
----
-
-## Daily Workflow Examples
-
-### Feature Implementation
-
-```bash
-/plan-task "implement user authentication"  # Mastermind Agent plans phases
-/build-feature                              # Specialists execute each phase
-/quality-gate                               # Run all checks
-/commit-all                                 # Create grouped commits
-/pr-description                             # Generate PR description
+```sh
+npm --prefix ~/.claude run lint -- src            # every problem under a path
+node ~/.claude/scripts/lint/cli.js --changed=main # problems the branch added since main
 ```
 
-### Code Review
+`/review` runs the same checks first as a deterministic reviewer ([lint-findings.js](skills/review/scripts/lint-findings.js)), and CI lints what each PR to this repo changes. `validate-examples.test.js` runs the Good CSS, Dockerfile, and Terraform examples in the skills through the same file rules, so a skill cannot teach what the hooks reject. Each skill's daily-task fixtures ([fixtures/](scripts/lint/tests/fixtures/)) prove its rules: a realistic bad file raises them through the whole lint, and its fixed twin comes out clean. Text a skill governs but the lint does not own (a Slack message, a PR body) has a checker script the skill runs on the draft, such as [check-text.js](skills/text-writer-base/scripts/check-text.js). Workflow skills run their fixed steps and their done-when checks as scripts too: [run-checks.js](skills/quality-gate/scripts/run-checks.js) (Post-Implementation Verification with failure IDs), `/review`'s [check-review-run.js](skills/review/scripts/check-review-run.js) and [collect-findings.js](skills/review/scripts/collect-findings.js), `/plan-to-docs`'s [check-plan.js](skills/plan-to-docs/scripts/check-plan.js), `/implement-phase`'s [start-phase.js](skills/implement-phase/scripts/start-phase.js), `/commit-all`'s [check-plan.js](skills/commit-all/scripts/check-plan.js), and `domain-modeling`'s [check-domain-docs.js](skills/domain-modeling/scripts/check-domain-docs.js). [scripts/lint/rule-ledger.json](scripts/lint/rule-ledger.json) lists every hard rule (NEVER, MUST, ALWAYS) left in the prose and what enforces it: a check, or `judgment` when no script can. A new hard rule fails `npm test` until it is listed there.
 
-```bash
-/review                                     # Review current branch locally
-/review <pr-url>                            # Review remote GitHub PR
-/resolve-pr <pr-url>                        # Analyze and respond to PR review threads
+
+## Tests and Evals
+
+```sh
+npm test               # every suite below
+npm run test:hooks     # hook scripts
+npm run test:lib       # shared modules
+npm run test:lint      # the lint rules and their exceptions
+npm run lint           # lint files with the enforced rules (scripts/lint/cli.js)
+npm run validate       # config integrity, including this README against the files
+npm run eval           # Promptfoo evals through OpenRouter (needs OPENROUTER_API_KEY)
+npm run eval:watch     # the same, re-run on change
+npm run eval:view      # browse eval results
 ```
 
-### Debugging
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs `npm test` and lints what a PR changed, both blocking. The evals run when an `OPENROUTER_API_KEY` secret exists and only report. Single samples are noisy, so failed cases run once more and a case passes when either run passed it ([evals/check-pass-rate.js](evals/check-pass-rate.js)).
 
-```bash
-/find-bug "getting 500 on /api/users"       # Root cause analysis
-/consult backend "how to handle N+1 query"  # Ask backend expert
-```
+## Layout
 
-### Learning
+| Path | Holds |
+| --- | --- |
+| `CLAUDE.md` | The global standards |
+| `rules/` | The 8 rule files |
+| `skills/` | The 65 skills, each a folder with `SKILL.md` |
+| `agents/` | The 11 agents |
+| `tools/` | Apps a skill runs: `project-map`, the scanners and page viewer behind `/map-project` |
+| `settings.template.json` | Hook registrations and defaults, with `__HOME__` placeholders |
+| `scripts/` | `setup.sh`, `merge-settings.js`, plus `hooks/`, `lib/`, `lint/`, and `tests/` |
+| `evals/` | Promptfoo config, prompt, and the CI pass-rate check |
+| `config/` | Learning thresholds for `evaluate-session.js` |
+| `.github/` | CI workflow |
+| `package.json` | npm scripts, the ESLint dependencies of the lint hooks, and promptfoo |
+| `package-lock.json` | Locked dependency tree |
+| `.env.example` | The one key the evals need, to copy into `.env` |
+| `.nvmrc` | Pinned Node version |
+| `.gitignore` | Machine-local files kept out of git |
+| `README.md` | This file |
 
-```bash
-/extract-learning "prisma pooling fix"      # Save session knowledge
-/improve-claude "always check for N+1"      # Add new standard
-```
-
----
-
-## Folder Structure
-
-```
-~/.claude/
-|
-|- CLAUDE.md                  # Code standards (source of truth)
-|- README.md                  # This documentation
-|- settings.template.json     # Hook config template (tracked in git)
-|- settings.json              # Generated by setup.sh (gitignored)
-|
-|- scripts/                   # Hook automation scripts
-|  |- setup.sh                # First-time setup (generates settings.json)
-|  |- hooks/                  # Event-triggered scripts
-|  |  |- auto-update.js       # Auto-pull config updates on session start
-|  |  |- session-start.js
-|  |  |- session-end.js
-|  |  |- evaluate-session.js
-|  |  |- git-guardrails.js
-|  |  |- play-sound.sh        # Plays a macOS system sound (done | notify)
-|  |- lib/                    # Shared modules, one concern each
-|  |  |- paths.js, files.js, hook-io.js, system.js, stamps.js
-|  |  |- settings-merge.js, hook-identity.js, render-settings.js
-|  |  |- package-manager.js, config-inventory.js
-|  |- tests/                  # Static integrity suite (npm test)
-|
-|- agents/                    # 11 specialist agents
-|- skills/                    # 55 skills (invocable workflows + pattern libraries)
-|- rules/                     # 8 always-loaded rule files
-```
-
----
-
-## Configuration Files
-
-### settings.template.json -> settings.json
-
-The template contains hook configuration with `__HOME__` placeholders. The setup script replaces these with your actual home directory to generate `settings.json`:
-
-```bash
-# Template (tracked in git)
-"command": "node __HOME__/.claude/scripts/hooks/session-start.js"
-
-# Generated settings.json (gitignored, personal to you)
-"command": "node /Users/yourname/.claude/scripts/hooks/session-start.js"
-```
-
-Claude Code does not expand `$HOME` in hook commands, which is why we use this template approach.
-
-### CLAUDE.md
-
-Source of truth for code standards:
-
-| Rule            | Limit                             |
-| --------------- | --------------------------------- |
-| File length     | Max 150 lines                     |
-| Function length | Max 30 lines                      |
-| Class length    | Max 200 lines                     |
-| Architecture    | Three-layer (UI -> Logic -> Data) |
-| Exports         | Named exports only (no default)   |
-| Imports         | Direct imports (no barrel files)  |
+Gitignored, machine-local: `settings.json`, `cache/`, `sessions/`, `review-assets/`, `node_modules/`, `evals/results.json`, `evals/retry.json`, `.promptfoo/`, `.env`, `.last-update-check`, `.settings-template-keys.json`.

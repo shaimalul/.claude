@@ -1,0 +1,18 @@
+{
+  "src/components/ProductTile.tsx.fixture": [
+    "jsx-a11y/alt-text",
+    "jsx-a11y/click-events-have-key-events",
+    "jsx-a11y/no-static-element-interactions"
+  ],
+  "src/components/EditUserDialog/EditUserDialog.tsx.fixture": [
+    "claude-rules/dialog-has-name",
+    "claude-rules/icon-button-needs-name",
+    "claude-rules/button-has-type",
+    "claude-rules/invalid-field-links-error",
+    "jsx-a11y/no-aria-hidden-on-focusable"
+  ],
+  "src/components/TermsNotice/TermsNotice.tsx.fixture": [
+    "claude-rules/icon-button-needs-name",
+    "jsx-a11y/anchor-is-valid"
+  ]
+}

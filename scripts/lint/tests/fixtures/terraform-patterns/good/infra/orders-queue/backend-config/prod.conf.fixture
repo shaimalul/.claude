@@ -1,0 +1,5 @@
+region         = "us-east-1"
+bucket         = "acme-orders-prod-us-east-1-tfstate"
+key            = "orders-queue/terraform.tfstate"
+dynamodb_table = "acme-orders-prod-us-east-1-tflock"
+encrypt        = true

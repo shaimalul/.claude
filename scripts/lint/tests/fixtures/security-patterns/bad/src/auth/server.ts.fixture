@@ -1,0 +1,13 @@
+import express from 'express';
+import cors from 'cors';
+import { createSession } from './session.service';
+
+export const app = express();
+
+app.use(cors({ origin: '*', credentials: true }));
+
+app.post('/sessions', async (req, res) => {
+  const session = await createSession(req.body);
+  res.cookie('session', session.id);
+  res.json({ userId: session.userId });
+});

@@ -1,0 +1,47 @@
+import type { ChangeEvent } from 'react';
+import classNames from 'classnames';
+import { useTranslation } from 'react-i18next';
+
+import { SORT_OPTIONS, isSortKey } from '../../constants/ticketSort';
+import { useTicketSort } from '../../hooks/useTicketSort';
+import { useTickets } from '../../hooks/useTickets';
+import { TicketFilters } from './TicketFilters';
+import { TicketRow } from './TicketRow';
+import styles from './TicketList.module.scss';
+
+interface TicketListProps {
+  isCompact: boolean;
+}
+
+export function TicketList({ isCompact }: TicketListProps) {
+  const { t } = useTranslation();
+  const { sortBy, onSortChange } = useTicketSort();
+  const { data: tickets = [] } = useTickets(sortBy);
+  const isExportDisabled = isCompact || !tickets.length || !sortBy;
+  const exportTitle = isCompact ? t('tickets.compactHint') : t('tickets.export');
+
+  const handleSortSelect = (event: ChangeEvent<HTMLSelectElement>) => {
+    if (isSortKey(event.target.value)) onSortChange(event.target.value);
+  };
+
+  return (
+    <section className={classNames(styles.list, { [styles.compact]: isCompact })}>
+      <select value={sortBy} onChange={handleSortSelect} aria-label={t('tickets.sortBy')}>
+        {SORT_OPTIONS.map(option => (
+          <option key={option.value} value={option.value}>
+            {t(option.labelKey)}
+          </option>
+        ))}
+      </select>
+      <TicketFilters onSortChange={onSortChange} />
+      <button type="button" disabled={isExportDisabled} title={exportTitle}>
+        {t('tickets.export')}
+      </button>
+      <ul>
+        {tickets.map(ticket => (
+          <TicketRow key={ticket.id} ticket={ticket} />
+        ))}
+      </ul>
+    </section>
+  );
+}

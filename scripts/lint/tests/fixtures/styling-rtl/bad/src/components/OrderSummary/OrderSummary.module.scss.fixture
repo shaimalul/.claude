@@ -1,0 +1,22 @@
+@use 'styles/colors';
+
+.panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  height: 100vh;
+  padding: 24px 16px 24px 32px;
+  border-left: 1px solid colors.$gray-20;
+  background: #ffffff;
+}
+
+.title {
+  font-size: 20px;
+  text-align: left;
+}
+
+.total {
+  float: right;
+  margin-left: $space-md;
+  border-radius: 4px 0 0 4px;
+}

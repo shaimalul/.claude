@@ -1,3 +1,10 @@
+---
+paths:
+  - "agents/*.md"
+  - "skills/*/SKILL.md"
+  - "rules/*.md"
+---
+
 # Model Selection (SINGLE SOURCE OF TRUTH)
 
 This file is the authoritative reference for which model tier every agent and skill runs on. Change a tier here first, then update the matching `model:` frontmatter.
@@ -70,7 +77,7 @@ Skills without a `model:` field inherit the session model. Only skills that need
 | split-changes     | opus   | Domain boundary analysis across a branch        |
 | build-feature     | sonnet | Executes an already-approved plan               |
 
-Bases and primitives (`plan-base`, `review-base`, `grilling`, `domain-modeling`, `codebase-design`, `tdd`) declare no `model:`. They are loaded into whichever skill or agent cites them and run at that caller's tier.
+Bases and primitives (`plan-base`, `review-base`, `grilling`, `domain-modeling`, `codebase-design`, `coherence`, `tdd`, `visual-loop`, `text-writer-base`, `writing-for-agents`) declare no `model:`. They are loaded into whichever skill or agent cites them and run at that caller's tier.
 
 All other skills: no `model:` field, inherit session model.
 
@@ -78,21 +85,4 @@ All other skills: no `model:` field, inherit session model.
 
 1. Edit the tier in the table above
 2. Update the `model:` frontmatter in the matching `agents/*.md` or `skills/*/SKILL.md`
-3. Verify nothing drifted:
-
-```bash
-for f in agents/*.md skills/*/SKILL.md; do
-  m=$(awk '/^---$/{n++;next} n==1 && /^model:/{print $2;exit}' "$f")
-  [ -n "$m" ] && echo "$f -> $m"
-done
-```
-
-4. Confirm no version numbers were introduced:
-
-```bash
-grep -rniE 'claude-(opus|sonnet|haiku)-[0-9]|(opus|sonnet|haiku) [0-9]' \
-  --include='*.md' --include='*.json' . \
-  | grep -v node_modules | grep -vE 'rules/models\.md|CLAUDE\.md|improve-claude'
-```
-
-Both commands run from the repo root. The second should return nothing - the excluded files are the ones that quote versioned ids as counter-examples.
+3. Run `npm test`: REF-03 and REF-04 check that the two tables match the frontmatter, and INT-08 fails on any pinned model version

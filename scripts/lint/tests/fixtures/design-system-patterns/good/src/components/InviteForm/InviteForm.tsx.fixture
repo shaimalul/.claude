@@ -1,0 +1,24 @@
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { Button, TextInput } from '@mantine/core';
+import styles from './InviteForm.module.scss';
+
+interface InviteFormProps {
+  onInvite: (email: string) => void;
+}
+
+export function InviteForm({ onInvite }: InviteFormProps) {
+  const [email, setEmail] = useState('');
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    onInvite(email);
+  };
+
+  return (
+    <form className={styles.form} onSubmit={handleSubmit}>
+      <TextInput label="Email" type="email" value={email} onChange={event => setEmail(event.target.value)} />
+      <Button type="submit">Send invite</Button>
+    </form>
+  );
+}

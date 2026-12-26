@@ -1,0 +1,15 @@
+import { Trans } from 'react-i18next';
+import { HelpIcon } from '../icons/HelpIcon';
+
+type TermsNoticeProps = { helpUrl: string; onOpenTerms: () => void };
+
+export const TermsNotice = ({ helpUrl, onOpenTerms }: TermsNoticeProps) => (
+  <p>
+    <Trans i18nKey="terms.notice">
+      By saving you accept the <a onClick={onOpenTerms}>terms</a>.
+    </Trans>
+    <a href={helpUrl}>
+      <HelpIcon />
+    </a>
+  </p>
+);

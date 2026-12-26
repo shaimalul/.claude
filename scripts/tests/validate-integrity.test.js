@@ -9,11 +9,12 @@
 
 const { test, describe } = require('node:test');
 const assert = require('node:assert/strict');
+const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
 const {
-  CLAUDE_DIR,
+  CONFIG_DIR,
   listSkills,
   listAgents,
   listRules,
@@ -21,8 +22,9 @@ const {
   listRegisteredHooks,
 } = require('../lib/config-inventory');
 
-const SETTINGS = path.join(CLAUDE_DIR, 'settings.json');
-const TEMPLATE = path.join(CLAUDE_DIR, 'settings.template.json');
+const SETTINGS = path.join(CONFIG_DIR, 'settings.json');
+const TEMPLATE = path.join(CONFIG_DIR, 'settings.template.json');
+const GLOBAL_STANDARDS = path.join(CONFIG_DIR, 'CLAUDE.md');
 
 // Documented hook events: https://code.claude.com/docs/en/hooks
 const HOOK_EVENTS = new Set([
@@ -36,37 +38,52 @@ const HOOK_EVENTS = new Set([
 ]);
 
 const MODEL_TIERS = new Set(['opus', 'sonnet', 'haiku']);
-
-// Documented `color` values: https://code.claude.com/docs/en/sub-agents#supported-frontmatter-fields
+// https://code.claude.com/docs/en/sub-agents#supported-frontmatter-fields
 const AGENT_COLORS = new Set(['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'cyan']);
 const AGENT_EFFORT_LEVELS = new Set(['low', 'medium', 'high', 'max']);
+const AGENT_KEYS = new Set([
+  'name', 'description', 'tools', 'disallowedTools', 'model', 'permissionMode', 'maxTurns', 'skills',
+  'mcpServers', 'hooks', 'memory', 'background', 'effort', 'isolation', 'color', 'initialPrompt',
+]);
 const AGENT_MAX_LINES = 250;
 
-// Slash commands that are built into Claude Code rather than skills in this repo
+// Slash commands built into the host rather than skills in this repo
 const EXTERNAL_COMMANDS = new Set([
   'compact', 'config', 'test', 'clear', 'help', 'skills', 'doctor', 'export',
   'init', 'code-review', 'security-review', 'debug', 'model', 'loop',
+  'hooks', 'agents', 'create-hook', 'create-agent', 'mcp',
 ]);
+
+// Top-level folders of a Unix filesystem: `/tmp` in prose is a path, not a command
+const FILESYSTEM_ROOTS = new Set(['tmp', 'etc', 'usr', 'var', 'opt', 'bin', 'dev', 'home', 'private', 'proc', 'sys']);
 
 const readText = filePath => (fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : '');
 
-// settings.json is generated per machine and gitignored, so a clean checkout (CI) has only the template
+// settings.json is rendered per machine and gitignored, so a clean checkout (CI) has only the template
 const settingsFiles = () => [SETTINGS, TEMPLATE].filter(fs.existsSync);
+
+/** Skills an agent preloads through its frontmatter, and the ones its Skills section names */
+function agentSkills(agent) {
+  const declared = (agent.frontmatter.skills || '').split(',').map(name => name.trim()).filter(Boolean);
+  const section = readText(agent.path).split(/^## Skills$/m)[1] || '';
+  return [...declared, ...[...section.split(/^## /m)[0].matchAll(/^- `([\w-]+)`/gm)].map(([, name]) => name)];
+}
 
 /** Markdown files whose prose is scanned for references */
 function proseFiles() {
   return [
-    path.join(CLAUDE_DIR, 'CLAUDE.md'),
-    path.join(CLAUDE_DIR, 'README.md'),
-    ...listRules().map(r => r.path),
-    ...listAgents().map(a => a.path),
-    ...listSkills().map(s => s.path),
+    GLOBAL_STANDARDS,
+    path.join(CONFIG_DIR, 'README.md'),
+    ...listRules().map(instruction => instruction.path),
+    ...listAgents().map(agent => agent.path),
+    ...listSkills().map(skill => skill.path),
   ].filter(fs.existsSync);
 }
 
 describe('INT configuration integrity', () => {
   test('INT-01 every registered hook resolves to an existing file', () => {
-    const missing = listRegisteredHooks(SETTINGS)
+    const missing = settingsFiles()
+      .flatMap(listRegisteredHooks)
       .filter(hook => hook.scriptPath && !fs.existsSync(hook.scriptPath))
       .map(hook => `${hook.event}: ${hook.command}`);
 
@@ -74,7 +91,8 @@ describe('INT configuration integrity', () => {
   });
 
   test('INT-02 hook commands without a script path are external binaries', () => {
-    const external = listRegisteredHooks(SETTINGS)
+    const external = settingsFiles()
+      .flatMap(listRegisteredHooks)
       .filter(hook => !hook.scriptPath)
       .map(hook => hook.command.trim().split(/\s+/)[0]);
 
@@ -127,6 +145,15 @@ describe('INT configuration integrity', () => {
     });
   });
 
+  test('INT-22 agent frontmatter uses only keys Claude Code reads', () => {
+    const unknown = listAgents().flatMap(agent =>
+      Object.keys(agent.frontmatter)
+        .filter(key => !AGENT_KEYS.has(key))
+        .map(key => `${agent.dirName}: ${key}`));
+
+    assert.deepEqual(unknown, [], 'an unknown agent key is silently ignored, so whatever it promised never happens');
+  });
+
   test('INT-16 every agent declares memory: project', () => {
     const wrong = listAgents()
       .filter(agent => agent.frontmatter.memory !== 'project')
@@ -158,18 +185,13 @@ describe('INT configuration integrity', () => {
     assert.deepEqual(offenders, [], 'AskUserQuestion never reaches a subagent; declaring it is dead config');
   });
 
-  test('INT-19 every skill an agent preloads resolves to an existing skill directory', () => {
+  test('INT-19 every skill an agent lists resolves to an existing skill directory', () => {
     const skillNames = new Set(listSkills().map(skill => skill.dirName));
-    const dangling = [];
-
-    listAgents().forEach(agent => {
-      const declared = (agent.frontmatter.skills || '').split(',').map(s => s.trim()).filter(Boolean);
-      declared.forEach(name => {
-        if (!skillNames.has(name)) {
-          dangling.push(`${agent.dirName} preloads missing skill "${name}"`);
-        }
-      });
-    });
+    const dangling = listAgents().flatMap(agent =>
+      agentSkills(agent)
+        .filter(name => !skillNames.has(name))
+        .map(name => `${agent.dirName} lists missing skill "${name}"`)
+    );
 
     assert.deepEqual(dangling, []);
   });
@@ -179,7 +201,7 @@ describe('INT configuration integrity', () => {
       .filter(agent => !/^## Memory Protocol/m.test(readText(agent.path)))
       .map(agent => agent.dirName);
 
-    assert.deepEqual(missing, [], 'memory: project without a Memory Protocol section never gets used');
+    assert.deepEqual(missing, [], 'an agent without a Memory Protocol section never uses its memory');
   });
 
   test('INT-21 no agent file exceeds the line budget', () => {
@@ -201,7 +223,8 @@ describe('INT configuration integrity', () => {
 
   test('INT-09 every config file a hook reads exists', () => {
     const required = [
-      path.join(CLAUDE_DIR, 'config', 'continuous-learning.json'),
+      path.join(CONFIG_DIR, 'config', 'continuous-learning.json'),
+      path.join(CONFIG_DIR, '.nvmrc'),
     ];
     const missing = required.filter(file => !fs.existsSync(file));
 
@@ -217,7 +240,7 @@ describe('INT configuration integrity', () => {
       // `s/x/y/g` flag are paths and regex, not slash commands.
       const matches = readText(file).matchAll(/`\/([a-z][\w-]*)(?=[`\s\]]|$)/gm);
       for (const [, command] of matches) {
-        if (!skills.has(command) && !EXTERNAL_COMMANDS.has(command)) {
+        if (!skills.has(command) && !EXTERNAL_COMMANDS.has(command) && !FILESYSTEM_ROOTS.has(command)) {
           unresolved.add(command);
         }
       }
@@ -266,26 +289,31 @@ describe('INT configuration integrity', () => {
     assert.deepEqual(duplicates, [], 'D-10: Extends means overrides only');
   });
 
-  test('INT-14 the improve-claude census matches the real directory counts', () => {
-    const census = readText(path.join(CLAUDE_DIR, 'skills', 'improve-claude', 'SKILL.md'));
-    const claims = [
-      ['rules/', listRules().length],
-      ['agents/', listAgents().length],
-    ];
-
-    const wrong = claims
-      .filter(([label, actual]) => {
-        const match = census.match(new RegExp(`\`${label}\`\\s*\\|\\s*(\\d+) files?`));
-        return match && Number(match[1]) !== actual;
-      })
-      .map(([label, actual]) => `${label} census disagrees with actual count ${actual}`);
-
-    assert.deepEqual(wrong, [], 'D-13: a stale census misroutes new rules');
+  test('INT-13 global standards carry the core principles', () => {
+    assert.match(readText(GLOBAL_STANDARDS), /^## Single Source of Truth \(CORE PRINCIPLE\)$/m);
   });
 
-  test('INT-15 hook scripts stay within the file size limit', () => {
+  test('INT-23 global standards carry the Deterministic First principle, beside SSOT', () => {
+    assert.match(readText(GLOBAL_STANDARDS), /^## Deterministic First \(CORE PRINCIPLE\)$/m);
+  });
+
+  test('INT-14 the Specialist Agent Team table in global standards lists every agent', () => {
+    const table = readText(GLOBAL_STANDARDS).split('## Specialist Agent Team')[1]?.split('\n## ')[0] || '';
+    const missing = listAgents().map(agent => agent.dirName).filter(name => !table.includes(`| ${name} `));
+    assert.deepEqual(missing, [], 'an agent missing from the always-on table is one the main agent never delegates to');
+  });
+
+  test('INT-24 git ignores what the hooks and skills write on this machine', () => {
+    const written = ['agent-memory/review/security-agent.md', 'review-assets/run/diff.patch', '.config-edit-unlocked', 'settings.json'];
+    const { stdout } = spawnSync('git', ['check-ignore', ...written], { cwd: CONFIG_DIR, encoding: 'utf8' });
+    const ignored = stdout.split('\n');
+
+    assert.deepEqual(written.filter(file => !ignored.includes(file)), [], '/commit-all would commit notes and code from other projects');
+  });
+
+  test('INT-15 hook and lib scripts stay within the file size limit', () => {
     const oversized = listHookScripts()
-      .concat(listNamedScripts())
+      .concat(listNamedScripts('scripts/lib'))
       .filter(script => readText(script.path).split('\n').length > 150)
       .map(script => script.name);
 
@@ -293,9 +321,9 @@ describe('INT configuration integrity', () => {
   });
 });
 
-/** Library scripts, checked alongside hooks for the size limit */
-function listNamedScripts() {
-  const dir = path.join(CLAUDE_DIR, 'scripts', 'lib');
+/** Scripts in a directory, checked alongside hooks for the size limit */
+function listNamedScripts(relDir) {
+  const dir = path.join(CONFIG_DIR, relDir);
   return fs.existsSync(dir)
     ? fs.readdirSync(dir)
         .filter(name => name.endsWith('.js'))

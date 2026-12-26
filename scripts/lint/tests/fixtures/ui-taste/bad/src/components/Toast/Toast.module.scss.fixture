@@ -1,0 +1,30 @@
+@use 'styles/colors';
+@use 'styles/spacing';
+
+.toast {
+  position: fixed;
+  inset-block-end: spacing.$lg;
+  inset-inline-end: spacing.$lg;
+  z-index: 9999;
+  padding: spacing.$md;
+  background: colors.$gray-90;
+  color: colors.$gray-0;
+  animation: toast-in 300ms ease-in;
+  transition: all 200ms;
+}
+
+.close:focus {
+  outline: none;
+}
+
+@keyframes toast-in {
+  from {
+    inset-inline-end: -100%;
+    transform: scale(0);
+  }
+
+  to {
+    inset-inline-end: spacing.$lg;
+    transform: scale(1);
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "fixture-app",
+  "dependencies": {
+    "@mantine/core": "^8.0.0",
+    "react": "^18.3.1"
+  }
+}

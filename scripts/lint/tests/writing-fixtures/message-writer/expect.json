@@ -1,0 +1,6 @@
+{
+  "bad/slack-ci-announcement.txt": {
+    "args": ["--channel=slack"],
+    "rules": ["mw/length", "mw/sentence-per-line", "mw/markdown", "mw/bullet", "tw/emoji", "tw/label", "tw/ai-phrase"]
+  }
+}

@@ -8,12 +8,15 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 
-const { CLAUDE_DIR, listSkills, listAgents } = require('../lib/config-inventory');
+const { CONFIG_DIR, listSkills, listAgents } = require('../lib/config-inventory');
+const { isVendored } = require('../lint/file-kinds');
 
 const read = file => fs.readFileSync(file, 'utf8');
 const skills = listSkills();
 const skillNames = new Set(skills.map(skill => skill.dirName));
 const isHidden = skill => skill.frontmatter['user-invocable'] === 'false';
+const MODELS = path.join(CONFIG_DIR, 'rules', 'models.md');
+const CONFIG_AUTHORING = path.join(CONFIG_DIR, 'rules', 'config-authoring.md');
 
 // Relative links `[text](target)` outside code, without URL schemes or anchors-only
 function relativeLinks(markdown) {
@@ -23,10 +26,12 @@ function relativeLinks(markdown) {
     .filter(target => target && !/^[a-z]+:/i.test(target));
 }
 
-/** Supporting files a skill directory holds, relative to it */
+/** Supporting files a skill directory holds, relative to it; a vendored folder (its own LICENSE) is upstream's, not checked here */
 function supportingFiles(dir) {
+  const fromConfig = rel => path.relative(CONFIG_DIR, path.join(dir, rel)).split(path.sep).join('/');
   return fs.readdirSync(dir, { recursive: true })
-    .filter(rel => fs.statSync(path.join(dir, rel)).isFile() && rel !== 'SKILL.md');
+    .filter(rel => fs.statSync(path.join(dir, rel)).isFile() && rel !== 'SKILL.md' && path.basename(rel) !== '.DS_Store')
+    .filter(rel => !isVendored(fromConfig(rel)));
 }
 
 /** Files reachable from SKILL.md by following relative links transitively */
@@ -84,7 +89,7 @@ describe('REF cross-file references', () => {
   });
 
   test('REF-03 the skill model table and skill frontmatter agree', () => {
-    const table = new Map(tableRows(read(path.join(CLAUDE_DIR, 'rules', 'models.md')), 'Skill Assignments'));
+    const table = new Map(tableRows(read(path.join(CONFIG_DIR, 'rules', 'models.md')), 'Skill Assignments'));
     const problems = [];
     table.forEach((tier, name) => {
       if (!skillNames.has(name)) problems.push(`models.md lists missing skill ${name}`);
@@ -102,7 +107,7 @@ describe('REF cross-file references', () => {
   });
 
   test('REF-04 the agent model table and agent frontmatter agree', () => {
-    const table = new Map(tableRows(read(path.join(CLAUDE_DIR, 'rules', 'models.md')), 'Agent Assignments'));
+    const table = new Map(tableRows(read(path.join(CONFIG_DIR, 'rules', 'models.md')), 'Agent Assignments'));
     const agents = listAgents();
     const problems = agents
       .filter(agent => table.get(agent.dirName) !== agent.frontmatter.model)
@@ -114,9 +119,8 @@ describe('REF cross-file references', () => {
     assert.deepEqual(problems, []);
   });
 
-  test('REF-05 every base and primitive named in CLAUDE.md exists and is hidden from the menu', () => {
-    const claude = read(path.join(CLAUDE_DIR, 'CLAUDE.md'));
-    const registry = claude.split('# Skill Bases and Primitives')[1].split('\n---')[0];
+  test('REF-05 every base and primitive named in config-authoring exists and is hidden from the menu', () => {
+    const registry = read(CONFIG_AUTHORING).split('## Skill Bases and Primitives')[1].split('\n## ')[0];
     const named = [...registry.matchAll(/^- `([\w-]+)`/gm)].map(([, name]) => name);
     assert.ok(named.length > 0, 'registry parsed');
     const problems = named.flatMap(name => {
@@ -128,13 +132,13 @@ describe('REF cross-file references', () => {
   });
 
   test('REF-06 README counts match the directories', () => {
-    const readme = read(path.join(CLAUDE_DIR, 'README.md'));
+    const readme = read(path.join(CONFIG_DIR, 'README.md'));
     const claims = [
-      [/SKILLS \((\d+)\)/, skills.length, 'skills in the overview diagram'],
-      [/skills\/\s+# (\d+) skills/, skills.length, 'skills in the folder tree'],
-      [/(\d+) user-invocable skills\./, skills.filter(skill => !isHidden(skill)).length, 'user-invocable skills'],
-      [/AGENTS \((\d+)\)/, listAgents().length, 'agents in the overview diagram'],
-      [/### (\d+) Specialist Agents/, listAgents().length, 'agents heading'],
+      [/## Skills \((\d+)\)/, skills.length, 'skills heading'],
+      [/### Commands \((\d+)\)/, skills.filter(skill => !isHidden(skill)).length, 'commands heading'],
+      [/## Agents \((\d+)\)/, listAgents().length, 'agents heading'],
+      [/The (\d+) skills, each a folder/, skills.length, 'skills in the layout table'],
+      [/The (\d+) agents/, listAgents().length, 'agents in the layout table'],
     ];
     const wrong = claims.flatMap(([pattern, actual, label]) => {
       const match = readme.match(pattern);

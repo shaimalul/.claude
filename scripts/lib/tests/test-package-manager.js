@@ -28,13 +28,16 @@ const write = (dir, rel, content) => {
 describe('getPackageManager', () => {
   let savedHome;
   let savedEnv;
+  let savedConfigDir;
   let home;
   let project;
 
   beforeEach(() => {
     savedHome = process.env.HOME;
-    savedEnv = process.env.CLAUDE_PACKAGE_MANAGER;
-    delete process.env.CLAUDE_PACKAGE_MANAGER;
+    savedEnv = process.env.AGENT_PACKAGE_MANAGER;
+    savedConfigDir = process.env.AGENT_CONFIG_DIR;
+    delete process.env.AGENT_PACKAGE_MANAGER;
+    delete process.env.AGENT_CONFIG_DIR;
     home = tempDir('pm-home-');
     project = tempDir('pm-project-');
     process.env.HOME = home;
@@ -42,26 +45,21 @@ describe('getPackageManager', () => {
 
   afterEach(() => {
     process.env.HOME = savedHome;
-    if (savedEnv === undefined) delete process.env.CLAUDE_PACKAGE_MANAGER;
-    else process.env.CLAUDE_PACKAGE_MANAGER = savedEnv;
+    if (savedConfigDir !== undefined) process.env.AGENT_CONFIG_DIR = savedConfigDir;
+    if (savedEnv === undefined) delete process.env.AGENT_PACKAGE_MANAGER;
+    else process.env.AGENT_PACKAGE_MANAGER = savedEnv;
   });
 
-  it('prefers the CLAUDE_PACKAGE_MANAGER environment variable over everything', () => {
-    process.env.CLAUDE_PACKAGE_MANAGER = 'bun';
+  it('prefers the AGENT_PACKAGE_MANAGER environment variable over everything', () => {
+    process.env.AGENT_PACKAGE_MANAGER = 'bun';
     write(project, 'pnpm-lock.yaml', '');
     assert.deepEqual(pick(getPackageManager({ projectDir: project })), { name: 'bun', source: 'environment' });
   });
 
   it('ignores an unknown environment value and falls through', () => {
-    process.env.CLAUDE_PACKAGE_MANAGER = 'maven';
+    process.env.AGENT_PACKAGE_MANAGER = 'maven';
     write(project, 'yarn.lock', '');
     assert.deepEqual(pick(getPackageManager({ projectDir: project })), { name: 'yarn', source: 'lock-file' });
-  });
-
-  it('prefers the project config over package.json', () => {
-    write(project, '.claude/package-manager.json', '{"packageManager": "yarn"}');
-    write(project, 'package.json', '{"packageManager": "pnpm@9.0.0"}');
-    assert.deepEqual(pick(getPackageManager({ projectDir: project })), { name: 'yarn', source: 'project-config' });
   });
 
   it('reads the packageManager field of package.json, ignoring the version', () => {
@@ -82,7 +80,7 @@ describe('getPackageManager', () => {
   });
 
   it('survives malformed config files and falls back to an installed manager', () => {
-    write(project, '.claude/package-manager.json', '{not json');
+    write(home, '.claude/package-manager.json', '{not json');
     write(project, 'package.json', '{not json');
     const { source } = getPackageManager({ projectDir: project });
     assert.ok(['fallback', 'default'].includes(source), `unexpected source ${source}`);
@@ -92,7 +90,7 @@ describe('getPackageManager', () => {
 describe('getSelectionPrompt', () => {
   it('explains every way to set a preference', () => {
     const prompt = getSelectionPrompt();
-    assert.match(prompt, /CLAUDE_PACKAGE_MANAGER/);
+    assert.match(prompt, /AGENT_PACKAGE_MANAGER/);
     assert.match(prompt, /package-manager\.json/);
     assert.match(prompt, /"packageManager": "pnpm@8"/);
   });

@@ -1,0 +1,30 @@
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import axios from 'axios';
+import { OrderSummary } from './OrderSummary';
+import { formatPrice } from '../../utils/formatPrice';
+
+vi.mock('axios');
+vi.mock('../../utils/formatPrice');
+
+describe('OrderSummary', () => {
+  beforeEach(() => {
+    global.fetch = vi.fn().mockResolvedValue({ json: async () => ({ total: 42 }) });
+  });
+
+  it('loads the order total', async () => {
+    vi.mocked(axios.get).mockResolvedValue({ data: { id: 'o-1', total: 42 } });
+    render(<OrderSummary orderId="o-1" />);
+
+    await waitFor(() => expect(screen.getByText('Total: $42.00')).toBeInTheDocument());
+    expect(formatPrice).toHaveBeenCalledWith(42);
+  });
+
+  it('submits the order', async () => {
+    render(<OrderSummary orderId="o-1" />);
+
+    fireEvent.click(screen.getByTestId('submit-order-button'));
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    expect(screen.queryByText('Order placed')).not.toBeNull();
+  });
+});

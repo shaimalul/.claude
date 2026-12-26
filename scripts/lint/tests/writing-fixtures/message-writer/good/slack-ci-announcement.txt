@@ -1,0 +1,8 @@
+Heads up, Shop CI now has a "Core Dependencies" job.
+It checks these shared packages against one version list:
+• react
+• react-router
+• MUI
+
+For now it only warns, so your CI stays green.
+Details: https://docs.example.com/core-deps

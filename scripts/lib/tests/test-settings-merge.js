@@ -73,11 +73,6 @@ describe('getHookIdentity', () => {
     assert.strictEqual(result, 'scripts/hooks/play-sound.sh notify');
   });
 
-  it('maps a bare notifier invocation to the notify sound hook', () => {
-    const result = getHookIdentity('bash plugins/claude-notifier-plugin/scripts/notify.sh', HOME);
-    assert.strictEqual(result, 'scripts/hooks/play-sound.sh notify');
-  });
-
   it('maps argument-less play-sound.sh to the done sound hook', () => {
     const result = getHookIdentity('bash scripts/hooks/play-sound.sh', HOME);
     assert.strictEqual(result, 'scripts/hooks/play-sound.sh done');
@@ -275,6 +270,38 @@ describe('mergeHooks', () => {
     };
     const result = mergeSettings(template, existing, HOME);
     assert.strictEqual(result.hooks.Stop.length, 1);
+    assert.strictEqual(result.hooks.Stop[0].hooks[0].command, 'bash scripts/hooks/play-sound.sh notify');
+  });
+
+  it('refreshes a template-owned hook with the template timeout and env', () => {
+    const command = `${HOME}/.claude/scripts/hooks/run-node.sh ${HOME}/.claude/scripts/hooks/guard.js`;
+    const template = {
+      hooks: { PreToolUse: [{ type: 'command', command, env: { AGENT_CONFIG_DIR: 'new' }, timeout: 11 }] }
+    };
+    const existing = {
+      hooks: { PreToolUse: [{ type: 'command', command, env: { OLD: 'x' }, timeout: 5 }] }
+    };
+    const result = mergeSettings(template, existing, HOME);
+    assert.deepStrictEqual(result.hooks.PreToolUse, template.hooks.PreToolUse);
+  });
+
+  it('keeps a user-only hook in place while refreshing template hooks around it', () => {
+    const template = {
+      hooks: { Stop: [{ type: 'command', command: 'node scripts/hooks/end.js', timeout: 20 }] }
+    };
+    const existing = {
+      hooks: {
+        Stop: [
+          { type: 'command', command: 'node scripts/hooks/mine.js', timeout: 3 },
+          { type: 'command', command: 'node scripts/hooks/end.js', timeout: 10 }
+        ]
+      }
+    };
+    const result = mergeSettings(template, existing, HOME);
+    assert.deepStrictEqual(result.hooks.Stop, [
+      { type: 'command', command: 'node scripts/hooks/mine.js', timeout: 3 },
+      { type: 'command', command: 'node scripts/hooks/end.js', timeout: 20 }
+    ]);
   });
 
   it('adds hooks for new event type not in user settings', () => {
@@ -342,7 +369,7 @@ describe('mergeHooks', () => {
     const existing = {
       hooks: {
         PermissionRequest: [
-          { hooks: [{ command: 'bash plugins/claude-notifier-plugin/scripts/notify.sh' }] }
+          { hooks: [{ command: 'bash scripts/hooks/notify-wrapper.sh' }] }
         ]
       }
     };

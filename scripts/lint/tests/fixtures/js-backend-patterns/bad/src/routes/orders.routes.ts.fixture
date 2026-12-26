@@ -1,0 +1,23 @@
+import { Router } from 'express';
+import { Pool } from 'pg';
+import { orderService } from '../services/orderService';
+import { logger } from '../logger';
+
+const db = new Pool({ connectionString: 'postgres://orders:s3cret@db.internal:5432/orders' });
+
+export const ordersRouter = Router();
+
+ordersRouter.get('/orders/:id', async (req, res) => {
+  const { rows } = await db.query('SELECT id, total FROM orders WHERE id = $1', [req.params.id]);
+  res.json(rows[0]);
+});
+
+ordersRouter.post('/orders', async (req, res) => {
+  try {
+    const order = await orderService.create(req.body.userId, req.body.items);
+    res.status(201).json(order);
+  } catch (error) {
+    logger.error('Order creation failed', error);
+    res.status(500).json({ message: error.message });
+  }
+});

@@ -46,8 +46,12 @@ projects/
 todos/
 tasks/
 
-# Review artifacts
+# Review artifacts and agent notes
 review-assets/
+agent-memory/
+
+# Lock /improve-claude holds while it edits
+.config-edit-unlocked
 
 # Logs & generated data files
 history.jsonl
@@ -55,4 +59,10 @@ stats-cache.json
 
 # Eval outputs
 evals/results.json
+evals/retry.json
 .promptfoo/
+
+# Built by tools/project-map
+tools/project-map/dist/
+tools/project-map/maps/
+tools/project-map/examples/*/map.json

@@ -3,7 +3,7 @@
  * can emit per the hooks contract: exit code, stderr, and stdout JSON.
  *
  * Exit 0 = success (stdout parsed as JSON decision).
- * Exit 2 = blocking error (stderr fed back to Claude, stdout ignored).
+ * Exit 2 = blocking error (stderr fed back to the agent, stdout ignored).
  * Anything else = non-blocking error.
  */
 

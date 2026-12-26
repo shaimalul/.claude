@@ -10,6 +10,8 @@ Design DEEP modules: a lot of behaviour behind a small interface, placed at a cl
 
 This file is the single source of truth for the words below. No other skill redefines them.
 
+Checks hold the mechanical edges: `no-internal-mock` and `no-internal-spy` (tests cross the interface, never internals), `layer-boundaries` (imports only through the allowed layers), `max-component-props` (a component interface stays small). Where a seam goes and how deep a module is stay judgment.
+
 ## Glossary
 
 Use these terms exactly. Do not substitute "component", "service", "API", or "boundary". Consistent language is the whole point.
@@ -32,33 +34,7 @@ Locality: what maintainers get from depth. Change, bugs, knowledge, and verifica
 
 ## Deep vs Shallow
 
-Deep module, small interface plus lots of implementation:
-
-```
-┌─────────────────────┐
-│   Small Interface   │  <- Few methods, simple params
-├─────────────────────┤
-│                     │
-│ Deep Implementation │  <- Complex logic hidden
-│                     │
-└─────────────────────┘
-```
-
-Shallow module, large interface plus little implementation. Avoid:
-
-```
-┌─────────────────────────────────┐
-│       Large Interface           │  <- Many methods, complex params
-├─────────────────────────────────┤
-│  Thin Implementation            │  <- Just passes through
-└─────────────────────────────────┘
-```
-
-When designing an interface, ask:
-
-- Can I reduce the number of methods?
-- Can I simplify the parameters?
-- Can I hide more complexity inside?
+A DEEP module hides a lot of behaviour behind a small interface; a SHALLOW one has an interface nearly as complex as its body, and just passes through. When designing an interface, ask: can it have fewer methods, simpler parameters, more complexity hidden inside?
 
 ## Principles
 
@@ -69,39 +45,7 @@ When designing an interface, ask:
 
 ## Designing for Testability
 
-1. Accept dependencies, do not create them
-
-```typescript
-// Testable
-function processOrder(order: Order, paymentGateway: PaymentGateway) {}
-
-// Hard to test
-function processOrder(order: Order) {
-  const gateway = new StripeGateway();
-}
-```
-
-2. Return results, do not produce side effects
-
-```typescript
-// Testable
-function calculateDiscount(cart: Cart): Discount {}
-
-// Hard to test
-function applyDiscount(cart: Cart): void {
-  cart.total -= discount;
-}
-```
-
-3. Small surface area. Fewer methods means fewer tests. Fewer params means simpler test setup
-
-## Relationships
-
-- A Module has exactly one Interface, the surface it presents to callers and tests
-- Depth is a property of a Module, measured against its Interface
-- A Seam is where a Module's Interface lives
-- An Adapter sits at a Seam and satisfies the Interface
-- Depth produces Leverage for callers and Locality for maintainers
+Accept dependencies instead of creating them, return results instead of producing side effects, and keep the surface small: fewer methods means fewer tests, fewer parameters means simpler setup.
 
 ## Rejected Framings
 
@@ -116,9 +60,10 @@ function applyDiscount(cart: Cart): void {
 
 ## Consumers
 
-| Skill | Uses |
-| ---------------------- | ------------------------------------------------- |
-| `tdd` | The seam definition, and the interface-as-test-surface rule |
-| `testing-patterns` | Dependency categories from DEEPENING.md |
-| `refactoring-patterns` | The deletion test and deep-vs-shallow judgement |
-| `architect-agent` | The whole vocabulary, for design reviews and ADRs |
+| Skill                  | Uses                                                        |
+| ---------------------- | ----------------------------------------------------------- |
+| `tdd`                  | The seam definition, and the interface-as-test-surface rule |
+| `testing-patterns`     | Dependency categories from DEEPENING.md                     |
+| `refactoring-patterns` | The deletion test and deep-vs-shallow judgement             |
+| `architect-agent`      | The whole vocabulary, for design reviews and ADRs           |
+| `plan-base`            | The seam definition, for the Seams Under Test agreement     |

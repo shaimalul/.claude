@@ -1,0 +1,59 @@
+{
+  "scan": { "adapter": "none", "root": "." },
+  "meta": {
+    "title": "Order emails: which queue",
+    "subject": "Where the shop puts order emails so checkout stops waiting",
+    "kind": "decision",
+    "goal": "Which queue do we pick, and what do we do first?",
+    "audience": "The shop's backend team, five minutes in planning"
+  },
+  "summary": {
+    "lead": "Put order emails on ==the Postgres queue==. It meets every need today and adds no new server to run.",
+    "points": [
+      { "title": "Checkout gets faster", "text": "The customer no longer waits for the mail provider to answer." },
+      { "title": "Nothing new to run", "text": "The jobs live in the database the team already backs up." },
+      { "title": "It has a ceiling", "text": "Past a few hundred jobs a second, a dedicated queue is the better fit.", "tone": "warn" }
+    ]
+  },
+  "layers": [
+    { "id": "needs", "name": "Needs", "what": "What the team asked the queue to do", "unit": ["need", "needs"], "match": { "kind": ["none"] } },
+    { "id": "options", "name": "Options", "what": "The queues compared", "unit": ["option", "options"], "match": { "kind": ["none"] } }
+  ],
+  "extra": {
+    "nodes": [
+      { "id": "retry", "layer": "needs", "label": "Retry a failed email", "facts": [["Why", "The mail provider drops about one request in a thousand"]] },
+      { "id": "atomic", "layer": "needs", "label": "Never lose a job", "facts": [["Why", "The order and its email are saved together or not at all"]] },
+      { "id": "ops", "layer": "needs", "label": "No new server", "facts": [["Why", "Two people are on call"]] },
+      { "id": "postgres", "layer": "options", "label": "Postgres queue", "facts": [["Runs in", "The shop database"], ["New servers", "0"]] },
+      { "id": "redis", "layer": "options", "label": "Redis queue", "facts": [["Runs in", "A new Redis"], ["New servers", "1"]] }
+    ],
+    "edges": [
+      { "from": "retry", "to": "postgres" },
+      { "from": "atomic", "to": "postgres" },
+      { "from": "ops", "to": "postgres" },
+      { "from": "retry", "to": "redis" }
+    ]
+  },
+  "findings": [
+    {
+      "id": "timeout",
+      "title": "Checkout waits for the mail provider",
+      "what": "The order request sends the email before it answers, so a slow provider makes a slow checkout.",
+      "so": "Move the send into a job, and answer as soon as the order is saved.",
+      "severity": "risk",
+      "nodeIds": ["retry"]
+    }
+  ],
+  "timeline": {
+    "title": "What happens next",
+    "items": [
+      { "id": "table", "when": "First", "title": "Add the jobs table", "text": "One migration, with a status and a retry count.", "status": "now" },
+      { "id": "worker", "when": "Then", "title": "Run one worker", "text": "It picks a job, sends the email, and marks it done.", "status": "next" },
+      { "id": "switch", "when": "Last", "title": "Switch checkout over", "text": "Checkout saves a job and stops calling the provider.", "status": "later" }
+    ]
+  },
+  "page": [
+    { "name": "Decision", "views": [{ "type": "answer" }, { "type": "matrix", "rows": "needs", "across": "options" }, { "type": "steps" }, { "type": "findings" }] },
+    { "name": "Options", "views": [{ "type": "table", "layer": "options", "columns": ["Runs in", "New servers"], "risk": ["New servers"] }] }
+  ]
+}

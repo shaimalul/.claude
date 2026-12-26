@@ -123,7 +123,7 @@ Use descriptive, lowercase, kebab-case names that reflect the business/feature c
 
 Display the proposed plan:
 
-```
+```text
 ## Split Plan
 
 Original branch: <ORIGINAL_BRANCH> -> base: <BASE_BRANCH>
@@ -307,7 +307,8 @@ git checkout <ORIGINAL_BRANCH>
 
 ### 5.1 Push Branches (if --push or --pr)
 
-For each created branch:
+The user pushes (`git-workflow` Pushing). Print this command, then wait until they say it ran:
+
 ```bash
 git push -u origin split/<ORIGINAL_BRANCH>/<domain-slug>
 ```
@@ -330,7 +331,7 @@ Write the body to a file rather than passing `--body` inline - it keeps
 multi-line markdown intact and avoids shell quoting problems.
 
 PR description format:
-```
+```text
 <One-line summary of domain changes>
 
 Key changes:
@@ -343,7 +344,7 @@ Files: X changed | +N/-M lines
 
 ### 5.3 Summary Report
 
-```
+```text
 ## Split Complete
 
 Created M domain branches from <ORIGINAL_BRANCH>:
@@ -360,7 +361,7 @@ Next steps:
 ```
 
 If branches were not pushed (no --push/--pr flag):
-```
+```text
 Branches created locally. To push and create PRs:
   /split-changes --pr
 

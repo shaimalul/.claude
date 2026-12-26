@@ -1,0 +1,6 @@
+{
+  "bad/SKILL.md": {
+    "path": "skills/release-notes/SKILL.md",
+    "rules": ["md/no-bold", "md/description-trigger", "md/skill-ref", "md/fence-language", "md/heading-depth", "md/bullet"]
+  }
+}

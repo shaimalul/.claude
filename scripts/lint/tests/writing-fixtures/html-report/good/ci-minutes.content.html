@@ -1,0 +1,59 @@
+<!--title: Research: Nx affected in PR CI -->
+<header class="mast"><div class="w">
+  <p class="mast-name">Research</p>
+  <p class="mast-meta"><span>shop-infra</span><span>last 200 PR runs</span><span>4 Dec 2026</span></p>
+</div></header>
+<main>
+<section class="lead"><div class="w">
+  <h1><span class="ln"><span>Nx affected cuts CI time.</span></span><span class="ln"><span>Most PRs build three projects.</span></span></h1>
+  <div class="lead-body">
+    <p class="lede">Turning on <code>nx affected</code> in PR CI saves about 41 minutes a run. Turn it on for the test and build jobs first.</p>
+    <dl class="facts">
+      <div class="key"><dt>Median run</dt><dd><span class="big">11 min</span>down from 52</dd></div>
+      <div><dt>Runs read</dt><dd>200 PR runs</dd></div>
+      <div><dt>Projects</dt><dd>3 of 12 in a typical PR</dd></div>
+      <div><dt>Checked</dt><dd>2 of 3 claims hold</dd></div>
+    </dl>
+  </div>
+</div></section>
+
+<section class="band"><div class="w">
+  <h2>A typical PR touches three projects</h2>
+  <p class="intro">Nx reads the changed files, walks the project graph, and runs only what the change can reach.</p>
+  <figure class="scene">
+    <svg viewBox="0 0 960 140" role="img" aria-label="A push to a PR goes through the Nx affected graph, which runs 3 of 12 projects.">
+      <path class="edge" d="M204 70H312"/><path class="head" d="M312 65.5L320 70L312 74.5z"/>
+      <text class="note" x="216" y="61">changed files</text>
+      <path class="edge hot" d="M560 70H652"/><path class="head hot" d="M652 65.5L660 70L652 74.5z"/>
+      <text class="note" x="572" y="61">3 of 12 hit</text>
+      <g class="node"><rect x="4" y="40" width="200" height="60"/><text x="20" y="75">Push to a PR</text></g>
+      <g class="node"><rect x="320" y="40" width="240" height="60"/><text x="336" y="75">Nx affected graph</text></g>
+      <g class="node now"><rect x="660" y="34" width="290" height="72"/><text x="676" y="63">Runs 3 of 12 projects</text><text class="sub" x="676" y="87">saves 41 CI minutes</text></g>
+    </svg>
+    <figcaption>Only 3 of 12 projects run, so the median run drops to 11 minutes. From the timing of 200 PR runs in shop-infra, 1 to 30 Nov 2026.</figcaption>
+  </figure>
+</div></section>
+
+<section><div class="w">
+  <h2>Two of three claims hold</h2>
+  <div class="scroll" role="region" aria-label="Claims checked" tabindex="0">
+  <table class="tbl">
+    <thead><tr><th>Claim</th><th>Result</th><th>Evidence</th></tr></thead>
+    <tbody>
+      <tr><td>Affected runs skip untouched projects</td><td class="yes">Holds</td><td>Run logs of 200 PRs</td></tr>
+      <tr><td>The cache stays warm between runs</td><td class="yes">Holds</td><td>Hit rate 87% in the Nx Cloud report</td></tr>
+      <tr><td>Lint gets the same gain</td><td class="open">Not checked</td><td>The lint job was not timed</td></tr>
+    </tbody>
+  </table>
+  </div>
+</div></section>
+
+<section class="grey"><div class="w">
+  <h2>Median CI minutes drop from 52 to 11</h2>
+  <ul class="bars">
+    <li><span>Today</span><span class="bt"><span class="bf" style="--v:100"></span></span><span class="bv">52 min</span></li>
+    <li class="key"><span>With affected</span><span class="bt"><span class="bf" style="--v:21.2"></span></span><span class="bv">11 min</span></li>
+  </ul>
+</div></section>
+</main>
+<footer class="foot"><div class="w"><p>Written by the agent on 4 Dec 2026 from the CI timing export of shop-infra.</p></div></footer>

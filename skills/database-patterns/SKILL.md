@@ -1,214 +1,34 @@
 ---
 name: database-patterns
-description: Database patterns for TypeORM and Prisma including queries, transactions, migrations, and optimization. Use when writing database queries, transactions, migrations, or optimizing query performance with TypeORM or Prisma.
+description: Database judgment for TypeORM, Prisma, and raw SQL in Node.js covering transactions, indexes, migrations, soft delete, and bulk writes. Use when writing database queries, transactions, migrations, or optimizing query performance with TypeORM or Prisma.
 user-invocable: false
 ---
 
-# Database Patterns Skill
+# Database Patterns
 
-Apply these patterns when working with databases in Node.js.
+Enforced by lint on every edit, all `claude-rules/`: `no-query-in-loop` (a read per item of a collection, N+1), `no-select-star`, `no-sql-interpolation`, `no-schema-sync` (TypeORM `synchronize: true`, Sequelize `sync({ alter })`), `no-data-access-in-controller`.
 
-## TypeORM Entity Pattern
+What follows needs judgment.
 
-```typescript
-import {
-  Entity,
-  PrimaryGeneratedColumn,
-  Column,
-  CreateDateColumn,
-  UpdateDateColumn,
-  ManyToOne,
-  Index,
-} from 'typeorm';
+## Queries
 
-@Entity('users')
-export class User {
-  @PrimaryGeneratedColumn('uuid')
-  id: string;
+- Load related rows with the query: a relation or join (`relations`, `include`, `leftJoinAndSelect`), or one batch read by ids (`In(ids)`, `{ id: { in: ids } }`)
+- ORM reads name their columns too (`select: ['id', 'email']`) when the entity has wide or sensitive columns
+- Change many rows with one statement (`UPDATE ... WHERE`, `updateMany`), not a load-modify-save loop
 
-  @Column({ unique: true })
-  @Index()
-  email: string;
+## Transactions
 
-  @Column()
-  password: string;
+- Writes that must succeed or fail together run in one transaction (`dataSource.transaction`, `prisma.$transaction`). Every call inside uses the transaction's manager or client, not the injected repository
+- No network calls (HTTP, email, queues) inside a transaction: they hold locks while waiting, and cannot roll back. Publish after commit (outbox table when it must not be lost)
 
-  @Column({ default: true })
-  isActive: boolean;
+## Indexes
 
-  @CreateDateColumn()
-  createdAt: Date;
+- Index the columns hot queries filter, join, and sort on. In a composite index, equality columns come first, then the range or sort column. Confirm with `EXPLAIN` on production-sized data
 
-  @UpdateDateColumn()
-  updatedAt: Date;
+## Migrations
 
-  // Soft delete
-  @Column({ type: 'timestamp', nullable: true })
-  deletedAt: Date | null;
+- Every schema change is a generated migration, reviewed with the code. A breaking change (rename, drop, type change) goes expand, migrate data, contract, across releases (`migration-patterns`)
 
-  // Relations
-  @ManyToOne(() => Organization, (org) => org.users)
-  organization: Organization;
-}
-```
+## Soft delete
 
-## Prevent N+1 Queries
-
-```typescript
-// BAD - N+1 problem
-const users = await userRepo.find();
-for (const user of users) {
-  user.posts = await postRepo.find({ where: { userId: user.id } });
-}
-
-// GOOD - Eager loading
-const users = await userRepo.find({
-  relations: ['posts'],
-});
-
-// GOOD - Query builder with join
-const users = await userRepo
-  .createQueryBuilder('user')
-  .leftJoinAndSelect('user.posts', 'post')
-  .where('user.isActive = :active', { active: true })
-  .getMany();
-```
-
-## Transaction Pattern
-
-```typescript
-import { DataSource } from 'typeorm';
-
-@Injectable()
-export class OrderService {
-  constructor(private readonly dataSource: DataSource) {}
-
-  async createOrder(dto: CreateOrderDto): Promise<Order> {
-    return this.dataSource.transaction(async (manager) => {
-      // All operations in same transaction
-      const order = manager.create(Order, dto);
-      await manager.save(order);
-
-      for (const item of dto.items) {
-        await manager.decrement(
-          Product,
-          { id: item.productId },
-          'stock',
-          item.quantity
-        );
-      }
-
-      return order;
-    });
-  }
-}
-```
-
-## Soft Delete Pattern
-
-```typescript
-// Repository method
-async softDelete(id: string): Promise<void> {
-  await this.repo.update(id, { deletedAt: new Date() });
-}
-
-// Query with soft delete filter
-async findActive(): Promise<User[]> {
-  return this.repo.find({
-    where: { deletedAt: IsNull() },
-  });
-}
-
-// Global soft delete (TypeORM)
-@Entity()
-@DeleteDateColumn()
-export class User {
-  @DeleteDateColumn()
-  deletedAt: Date;
-}
-```
-
-## Query Optimization
-
-```typescript
-// Select only needed fields
-const users = await userRepo.find({
-  select: ['id', 'email', 'name'],
-  where: { isActive: true },
-});
-
-// Use indexes for frequently queried fields
-@Entity()
-export class User {
-  @Index()
-  @Column()
-  email: string;
-
-  @Index()
-  @Column()
-  organizationId: string;
-
-  // Composite index
-  @Index(['organizationId', 'createdAt'])
-}
-
-// Batch operations
-await userRepo
-  .createQueryBuilder()
-  .update(User)
-  .set({ isActive: false })
-  .where('lastLoginAt < :date', { date: thirtyDaysAgo })
-  .execute();
-```
-
-## Prisma Patterns
-
-```typescript
-// prisma/schema.prisma
-model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  name      String
-  posts     Post[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@index([email])
-}
-
-// Query with relations
-const user = await prisma.user.findUnique({
-  where: { id },
-  include: { posts: true },
-});
-
-// Transaction
-await prisma.$transaction([
-  prisma.order.create({ data: orderData }),
-  prisma.product.update({
-    where: { id: productId },
-    data: { stock: { decrement: quantity } },
-  }),
-]);
-```
-
-## Migration Best Practices
-
-```bash
-# TypeORM
-npm run typeorm migration:generate -- -n AddUserTable
-npm run typeorm migration:run
-
-# Prisma
-npx prisma migrate dev --name add_user_table
-npx prisma migrate deploy
-```
-
-## Checklist
-
-- [ ] Relations loaded efficiently (no N+1)
-- [ ] Transactions for multi-step operations
-- [ ] Indexes on frequently queried fields
-- [ ] Soft delete where appropriate
-- [ ] Select only needed fields
-- [ ] Batch operations for bulk updates
+- Use it when the product needs undo, audit, or history. Then use the ORM's built-in (`@DeleteDateColumn`, a Prisma extension) so every query filters deleted rows, and add the deleted column to unique indexes

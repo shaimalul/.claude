@@ -1,0 +1,36 @@
+/* The canvas: neutral items, one amber trace for the lit path, numbered column heads, dashed lanes */
+.pm-canvas-col { display: grid; grid-template-rows: auto auto 1fr; min-inline-size: 0; min-block-size: 0; }
+.pm-canvas { position: relative; min-block-size: 0; }
+.pm-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mantine-spacing-sm); padding: var(--mantine-spacing-xs) var(--mantine-spacing-md); border-block-end: var(--pm-hairline) solid var(--pm-rule); }
+.pm-toolbar-hint { font-size: var(--mantine-font-size-xs); color: var(--pm-muted); margin-inline-start: auto; }
+
+.react-flow { background: var(--pm-ground); --xy-attribution-background-color-default: transparent; }
+.react-flow__attribution a { color: var(--pm-soft); }
+.react-flow__controls { box-shadow: none; border: var(--pm-hairline) solid var(--pm-rule); border-radius: var(--pm-radius); overflow: hidden; }
+.react-flow__controls-button { background: var(--pm-surface); border-color: var(--pm-rule); fill: var(--pm-muted); }
+.react-flow__controls-button:hover { background: var(--pm-raised); fill: var(--pm-ink); }
+.react-flow__edge-path { stroke: var(--pm-soft); stroke-width: 1.25; transition: opacity var(--pm-fade) ease-out; }
+.react-flow__edge.pm-edge-lit .react-flow__edge-path { stroke: var(--pm-accent); stroke-width: 2; }
+.react-flow__edge.pm-edge-dim { opacity: var(--pm-dim); }
+.react-flow__node:focus-visible { outline: none; }
+.react-flow__node:focus-visible .pm-box { box-shadow: 0 0 0 var(--pm-line) var(--pm-accent); }
+
+.pm-box { inline-size: 100%; block-size: 100%; display: flex; flex-direction: column; justify-content: center; gap: var(--pm-line); padding-inline: var(--mantine-spacing-sm); background: var(--pm-surface); border: var(--pm-hairline) solid var(--pm-rule-strong); border-radius: var(--pm-radius); transition: opacity var(--pm-fade) ease-out, border-color var(--pm-fade) ease-out; }
+.pm-box-label { font-size: var(--mantine-font-size-sm); font-weight: 500; color: var(--pm-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-box-code .pm-box-label { font-family: var(--pm-mono); font-size: var(--mantine-font-size-xs); }
+.pm-box-sub { font-size: var(--mantine-font-size-xs); color: var(--pm-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-box-dashed { border-style: dashed; }
+.pm-box-dim { opacity: var(--pm-dim); }
+.pm-box-lit { border-color: var(--pm-accent); }
+.pm-box-focus { border-color: var(--pm-accent); background: color-mix(in srgb, var(--pm-accent) 12%, var(--pm-surface)); }
+.pm-box .react-flow__handle { opacity: 0; pointer-events: none; }
+@media (hover: hover) and (pointer: fine) { .pm-box-plain:hover { border-color: var(--pm-muted); } }
+
+.pm-columns { position: relative; block-size: var(--pm-head-h); background: var(--pm-ground); border-block-end: var(--pm-hairline) solid var(--pm-rule); pointer-events: none; overflow: hidden; }
+.pm-column-head { position: absolute; inset-block-start: 0; block-size: var(--pm-head-h); display: flex; align-items: center; gap: var(--mantine-spacing-xs); overflow: hidden; white-space: nowrap; pointer-events: auto; cursor: help; }
+.pm-column-n { font-family: var(--pm-mono); font-size: var(--mantine-font-size-xs); color: var(--pm-soft); }
+.pm-column-name { font-size: var(--mantine-font-size-sm); font-weight: 600; color: var(--pm-ink); overflow: hidden; text-overflow: ellipsis; }
+.pm-column-count { font-family: var(--pm-mono); font-size: var(--mantine-font-size-xs); color: var(--pm-muted); }
+.pm-lane { position: absolute; inline-size: 0; border-inline-start: var(--pm-hairline) dashed var(--pm-soft); opacity: 0.6; pointer-events: none; }
+.pm-band { position: absolute; font-size: var(--mantine-font-size-sm); font-weight: 600; color: var(--pm-muted); pointer-events: none; padding-block-start: var(--mantine-spacing-xs); }
+.pm-band-rule { border-block-start: var(--pm-hairline) solid var(--pm-rule); }

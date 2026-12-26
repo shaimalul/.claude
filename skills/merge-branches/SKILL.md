@@ -91,7 +91,7 @@ git log <branch> -1 --pretty=format:"%s" 2>/dev/null
 
 ### 2.2 Display Plan
 
-```
+```text
 ## Merge Plan
 
 Integration branch: <integration-branch-name> (from <BASE_BRANCH>)
@@ -144,7 +144,7 @@ git merge <branch> --no-edit
    git diff --name-only --diff-filter=U
    ```
 2. Display to user:
-   ```
+   ```text
    Merge conflict while merging <branch>.
 
    Conflicting files:
@@ -170,7 +170,7 @@ git log origin/$BASE_BRANCH..HEAD --oneline --no-merges
 ```
 
 Display:
-```
+```text
 ## Merge Complete
 
 All M branches merged into <integration-branch>.
@@ -185,6 +185,8 @@ Combined stats:
 ## Phase 4: Push & Create PR
 
 ### 4.1 Push (if --push or --pr)
+
+The user pushes (`git-workflow` Pushing). Print this command, then wait until they say it ran:
 
 ```bash
 git push -u origin <integration-branch>
@@ -207,7 +209,7 @@ Write the body to a file rather than passing `--body` inline - it keeps
 multi-line markdown intact and avoids shell quoting problems.
 
 PR description format:
-```
+```text
 <One-line summary of all changes>
 
 Merged branches:
@@ -235,7 +237,7 @@ Use `AskUserQuestion`:
   2. **Local only** - "Delete local copies, keep remote branches"
   3. **No, keep them** - "Leave all branches as-is"
 
-If "Yes, local and remote":
+If "Yes, local and remote", run the first command and print the second for the user to run:
 ```bash
 git branch -d <branch1> <branch2> ...
 git push origin --delete <branch1> <branch2> ...
@@ -248,7 +250,7 @@ git branch -d <branch1> <branch2> ...
 
 ## Phase 5: Final Report
 
-```
+```text
 ## Integration Complete
 
 Integration branch: <integration-branch>

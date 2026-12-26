@@ -1,0 +1,285 @@
+[
+  {
+    "file": "rules/config-authoring.md",
+    "text": "1. If a base or primitive already owns the concept, reference it by name - NEVER restate it",
+    "enforcedBy": "INT-12",
+    "why": "INT-12 catches a consumer that copies a block from its base; a paraphrase still needs review"
+  },
+  {
+    "file": "rules/config-authoring.md",
+    "text": "Every agent body MUST carry this canonical protocol, either verbatim or by reference to this section:",
+    "enforcedBy": "INT-20"
+  },
+  {
+    "file": "CLAUDE.md",
+    "text": "SSOT is the #1 priority. Every piece of logic, data, or configuration MUST have exactly one authoritative source.",
+    "enforcedBy": "judgment",
+    "why": "Whether two pieces of code define the same concept is a semantic call"
+  },
+  {
+    "file": "CLAUDE.md",
+    "text": "In code reviews: SSOT violations are ALWAYS `[Blocker]` - not suggestions.",
+    "enforcedBy": "judgment",
+    "why": "Review severity is assigned by the reviewing agent"
+  },
+  {
+    "file": "CLAUDE.md",
+    "text": "2. If found: inherit, extend, or reference it - NEVER duplicate",
+    "enforcedBy": "judgment",
+    "why": "Whether two pieces of code define the same concept is a semantic call"
+  },
+  {
+    "file": "CLAUDE.md",
+    "text": "When changing logic: one change MUST propagate everywhere automatically. If you need to change multiple files for the same concept, you have violated SSOT.",
+    "enforcedBy": "judgment",
+    "why": "Whether two pieces of code define the same concept is a semantic call"
+  },
+  {
+    "file": "CLAUDE.md",
+    "text": "- Design system components → the library's own docs or types via Context7; for an in-house system, read the component source. NEVER guess component or prop names",
+    "enforcedBy": "judgment",
+    "why": "Needs the design system source to compare against"
+  },
+  {
+    "file": "CLAUDE.md",
+    "text": "- External service/package claims (model names, API versions, SDK features, library/package versions, pricing) → verify on the web before asserting existence or non-existence. NEVER call one invalid from training data alone; when you cannot verify, prefix the claim `[Need to check]`, never `[Blocker]`",
+    "enforcedBy": "judgment",
+    "why": "A claim about an external service needs a web lookup"
+  },
+  {
+    "file": "rules/models.md",
+    "text": "Always reference a model by its tier alias. NEVER write a version number or a pinned model id anywhere in this configuration.",
+    "enforcedBy": "INT-08"
+  },
+  {
+    "file": "agents/devops-agent.md",
+    "text": "- Infrastructure as code (Terraform) for all cloud resources — NEVER manual changes",
+    "enforcedBy": "judgment",
+    "why": "git-guardrails asks before infra writes; whether a change belongs in Terraform is a judgment"
+  },
+  {
+    "file": "agents/pr-resolver-agent.md",
+    "text": "- NEVER resolve a thread without posting a reply first",
+    "enforcedBy": "judgment",
+    "why": "Order of GitHub writes inside one agent run"
+  },
+  {
+    "file": "agents/pr-resolver-agent.md",
+    "text": "- NEVER auto-apply fixes without user approval of the plan",
+    "enforcedBy": "judgment",
+    "why": "The approval is a conversation step"
+  },
+  {
+    "file": "agents/pr-resolver-agent.md",
+    "text": "- ALWAYS read the full thread before classifying",
+    "enforcedBy": "judgment",
+    "why": "Reading order inside one agent run"
+  },
+  {
+    "file": "skills/coherence/SKILL.md",
+    "text": "A consumer references this file by name. It MUST NOT restate it.",
+    "enforcedBy": "judgment",
+    "why": "A primitive is cited, not extended, so INT-12 does not apply; a paraphrase needs review"
+  },
+  {
+    "file": "skills/design-system-patterns/SKILL.md",
+    "text": "Design system components carry their own typography. NEVER re-apply a typography mixin to an element the system already renders and styles - it is redundant and drifts from the system.",
+    "enforcedBy": "judgment",
+    "why": "Needs to know which elements the system already styles"
+  },
+  {
+    "file": "skills/grilling/SKILL.md",
+    "text": "A consumer references this section by name. It MUST NOT restate the protocol.",
+    "enforcedBy": "judgment",
+    "why": "A primitive is cited, not extended, so INT-12 does not apply; a paraphrase needs review"
+  },
+  {
+    "file": "skills/html-report/SKILL.md",
+    "text": "[scripts/build-report.js](scripts/build-report.js) inlines the styles, fonts, and motion, and refuses a fragment that breaks the Page Contract. Fix every `FAIL` it prints and run it again. The fragment stays the SOURCE: change it and rebuild. NEVER open, read, or edit the built page or anything in `assets/`: the page is about 330 KB of inlined fonts and script, and reading it floods the context.",
+    "enforcedBy": "skills/html-report/scripts/build-report.js"
+  },
+  {
+    "file": "skills/migration-patterns/SKILL.md",
+    "text": "NEVER rely on manual spot-checks. Automate comparison between old and new systems:",
+    "enforcedBy": "judgment",
+    "why": "Migration design choice"
+  },
+  {
+    "file": "skills/migration-patterns/SKILL.md",
+    "text": "- NEVER hardcode environment names in migrated artifacts",
+    "enforcedBy": "judgment",
+    "why": "Which strings are environment names is project-specific"
+  },
+  {
+    "file": "skills/plan-base/SKILL.md",
+    "text": "Every planning grill MUST resolve these before the plan is final:",
+    "enforcedBy": "judgment",
+    "why": "A conversation step"
+  },
+  {
+    "file": "skills/review-base/SKILL.md",
+    "text": "Every code review MUST prioritize these two principles above all others:",
+    "enforcedBy": "judgment",
+    "why": "Review priorities are applied by the reviewing agent"
+  },
+  {
+    "file": "skills/review-base/SKILL.md",
+    "text": "SSOT violations are ALWAYS `[Blocker]` - not suggestions, not nice-to-haves.",
+    "enforcedBy": "judgment",
+    "why": "Review severity is assigned by the reviewing agent"
+  },
+  {
+    "file": "skills/review-base/SKILL.md",
+    "text": "Untested behavioral changes are ALWAYS `[Blocker]`.",
+    "enforcedBy": "judgment",
+    "why": "Whether a change is behavioral is a semantic call"
+  },
+  {
+    "file": "skills/review-base/SKILL.md",
+    "text": "Every review skill inherits from this file. A consumer skill MUST NOT restate anything defined here - it declares only what it overrides.",
+    "enforcedBy": "INT-12",
+    "why": "INT-12 catches a consumer that copies a block from its base; a paraphrase still needs review"
+  },
+  {
+    "file": "skills/review-base/SKILL.md",
+    "text": "| `[Blocker]` | PR will not be approved without fixing - breaks coding principals | MUST fix before merge |",
+    "enforcedBy": "judgment",
+    "why": "Review severity is assigned by the reviewing agent"
+  },
+  {
+    "file": "skills/review-base/SKILL.md",
+    "text": "Prefixes live in the findings and the local report, where they sort and rank. They are NEVER posted to GitHub: a posted comment is the comment text alone, so it reads like a teammate, not a severity label. Step C of [MACHINERY.md](MACHINERY.md) strips them when it builds the payload.",
+    "enforcedBy": "skills/review/scripts/check-review-run.js"
+  },
+  {
+    "file": "skills/review-base/SKILL.md",
+    "text": "- Prefer inline over general - if a comment references a specific file, it MUST be inline on that file, never general. General is ONLY for observations that can't be pinned to any single file.",
+    "enforcedBy": "judgment",
+    "why": "Placement of a finding is chosen by the reviewing agent"
+  },
+  {
+    "file": "skills/styling-rtl/SKILL.md",
+    "text": "ALWAYS verify the exact token name exists in the design system source before using it. Do not guess based on naming patterns.",
+    "enforcedBy": "judgment",
+    "why": "Needs the design system source to compare against"
+  },
+  {
+    "file": "skills/writing-for-agents/SKILL.md",
+    "text": "Steering by prohibition drags the forbidden behaviour into context and makes it MORE available: the negation is a weak modifier the concept overruns. State the target behaviour (\"write one-line comments\") so the banned one is never spoken. A prohibition earns its place only as a hard guardrail you cannot phrase positively, and even then pair it with the positive target. The NEVER rules in global standards are such guardrails; new ones must clear that bar.",
+    "enforcedBy": "judgment",
+    "why": "Describes a writing effect, not an instruction"
+  },
+  {
+    "file": "CLAUDE.md",
+    "text": "- No: write it as prose. A hard rule (NEVER, MUST, ALWAYS) left in this config's prose gets an entry in `~/.claude/scripts/lint/rule-ledger.json` saying why no script can check it; `npm test` fails until it has one",
+    "enforcedBy": "LED-01"
+  },
+  {
+    "file": "skills/review-base/AGENT-BRIEF.md",
+    "text": "- ALWAYS A JUDGEMENT CALL. Every smell is a labelled heuristic (\"possible Feature Envy\"), never a hard violation. Map them to `[Nice to have]` or `[Suggestion]`, NEVER `[Blocker]`. Skip anything tooling already enforces",
+    "enforcedBy": "judgment",
+    "why": "Review severity is assigned by the reviewing agent"
+  },
+  {
+    "file": "skills/design-system-patterns/SKILL.md",
+    "text": "NEVER invent component names, prop names, or token names. Verify against the package before use: its `d.ts` exports, Context7 `query-docs`, or for an in-house system the component source. tsc catches a wrong component or prop and Sass a wrong `$token`, but a wrong `var(--token)` fails silently.",
+    "enforcedBy": "scripts/lint/project-tools.js",
+    "why": "The end-of-turn tsc run rejects an import or prop the package does not export; token names in SCSS still need a lookup"
+  },
+  {
+    "file": "skills/fix-review/SKILL.md",
+    "text": "2. Root cause. NEVER fix symptoms. Always find the root cause first: trace it with the `find-bug` loop, ask what allowed it, look for the same pattern elsewhere, and read `git blame` and `git log -p --follow` on the lines",
+    "enforcedBy": "judgment",
+    "why": "Telling a root cause from a symptom needs the bug trace"
+  },
+  {
+    "file": "skills/plan-base/SKILL.md",
+    "text": "A consumer skill MUST NOT restate anything defined here. It contains only: its frontmatter, an `Extends: plan-base` declaration, an Overrides section naming each Workflow step or Mastermind step it replaces, and its own output stage. A rule for everyone changes here, not in a consumer.",
+    "enforcedBy": "judgment",
+    "why": "Whether a sentence restates the base is a reading judgment; the duplication audit in improve-claude reports likely copies"
+  },
+  {
+    "file": "skills/tdd/SKILL.md",
+    "text": "RED: start with the simplest case and run the test (`npm test -- [test-file]`). The test MUST fail. If it passes, the behaviour already exists; write a different test.",
+    "enforcedBy": "judgment",
+    "why": "Watching the red run is the agent's; the stop gate holds new logic that has no test change"
+  },
+  {
+    "file": "CLAUDE.md",
+    "text": "- GitHub (PRs, issues, reviews, files, CI runs) → Bash with the `gh` CLI. NEVER WebFetch a GitHub URL - it fails on authenticated URLs. For PR review threads use the pr-resolver-agent agent",
+    "enforcedBy": "judgment",
+    "why": "Which tool fits a request is chosen before any call a hook could read"
+  },
+  {
+    "file": "skills/consult/SKILL.md",
+    "text": "- NEVER add AI attribution or signatures",
+    "enforcedBy": "judgment",
+    "why": "The answer is chat text, which no lint reads"
+  },
+  {
+    "file": "skills/no-comments/SKILL.md",
+    "text": "A comment must read as standalone documentation of why the code is shaped this way — understandable to someone who never saw the diff. Explain the overall solution, the reasoning, and the invariants. NEVER narrate the specific change being made or contrast with the previous version; that belongs in the commit message, not the code. Before/after framing goes stale the moment the next change lands.",
+    "enforcedBy": "claude-rules/no-narrating-comment",
+    "why": "The lint catches the common diff phrases; whether a comment explains the code needs a reader"
+  },
+  {
+    "file": "skills/refactor/SKILL.md",
+    "text": "**Important:** I will NEVER:",
+    "enforcedBy": "judgment",
+    "why": "The list below it describes how the session behaves, not a shape in the code"
+  },
+  {
+    "file": "skills/refactor/SKILL.md",
+    "text": "**My workflow ALWAYS follows this order:**",
+    "enforcedBy": "judgment",
+    "why": "The list below it describes how the session behaves, not a shape in the code"
+  },
+  {
+    "file": "skills/refactor/SKILL.md",
+    "text": "**I will NEVER:**",
+    "enforcedBy": "judgment",
+    "why": "The list below it describes how the session behaves, not a shape in the code"
+  },
+  {
+    "file": "skills/remove-comments/SKILL.md",
+    "text": "**Important**: I will NEVER:",
+    "enforcedBy": "judgment",
+    "why": "Whether a comment carries meaning needs a reader"
+  },
+  {
+    "file": "skills/split-changes/SKILL.md",
+    "text": "- Each domain MUST be a coherent, independently reviewable unit",
+    "enforcedBy": "judgment",
+    "why": "Whether a domain is coherent is a semantic call"
+  },
+  {
+    "file": "skills/split-changes/SKILL.md",
+    "text": "- Related files MUST stay together (never separate a component from its hook)",
+    "enforcedBy": "judgment",
+    "why": "Which files belong together depends on what they do"
+  },
+  {
+    "file": "skills/split-changes/SKILL.md",
+    "text": "- Every changed file MUST be assigned to exactly one domain (no files left behind)",
+    "enforcedBy": "judgment",
+    "why": "The plan lives in the chat; the user checks it before any branch is made"
+  },
+  {
+    "file": "skills/split-changes/SKILL.md",
+    "text": "Each domain branch MUST pass verification before moving to the next. This ensures every split branch is independently buildable and testable.",
+    "enforcedBy": "judgment",
+    "why": "The commands differ per project, and the run is reported per branch"
+  },
+  {
+    "file": "skills/wayfinder/SKILL.md",
+    "text": "Every ticket is either HITL (human in the loop, worked WITH a human who speaks for themselves) or AFK, driven by the agent alone. A HITL ticket only resolves through that live exchange. The agent NEVER stands in for the human's side of it: a grilling agent that answers its own questions, or a prototype agent that picks the winning variant itself, has broken the ticket.",
+    "enforcedBy": "judgment",
+    "why": "Whether a human spoke for themselves is read from the conversation"
+  },
+  {
+    "file": "skills/wayfinder/SKILL.md",
+    "text": "Two modes, picked from `$ARGUMENTS`: a loose idea charts a new map, a map URL or path works an existing one. Either way, NEVER resolve more than one ticket per session, except research tickets.",
+    "enforcedBy": "judgment",
+    "why": "Tickets are counted across a session, in trackers no script reads"
+  }
+]

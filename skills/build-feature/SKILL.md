@@ -19,7 +19,7 @@ Use the **Task tool** to invoke the `mastermind-agent` agent for feature executi
 Spawn the mastermind-agent agent using the Task tool:
 
 **Task tool invocation:**
-```
+```text
 subagent_type: mastermind-agent
 prompt: |
   Execute the planned feature.

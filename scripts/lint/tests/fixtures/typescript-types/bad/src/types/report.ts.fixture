@@ -1,0 +1,13 @@
+export enum reportFormat {
+  Csv = 'csv',
+  PDF = 'pdf',
+}
+
+export type ReportId = string;
+
+export interface IReport {
+  id: ReportId;
+  name: string;
+  format: reportFormat;
+  scheduledAt: string | undefined;
+}

@@ -1,0 +1,6 @@
+{
+  "infra/orders-queue/main.tf.fixture": [
+    "tf/required-version", "tf/provider-version", "tf/variable-type-description", "tf/pinned-module", "tf/global-tags", "tf/output-identifiers"
+  ],
+  "infra/orders-queue/backend-config/prod.conf.fixture": ["tf/backend-encrypt", "tf/backend-lock"]
+}

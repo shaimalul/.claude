@@ -1,0 +1,7 @@
+{
+  "src/components/FilterPanel/FilterPanel.tsx.fixture": [
+    "claude-rules/no-derived-state-effect", "claude-rules/no-reset-state-effect", "claude-rules/no-duplicate-effect-deps",
+    "claude-rules/effect-needs-deps", "claude-rules/effect-needs-cleanup", "claude-rules/no-stale-state-read", "react-hooks/exhaustive-deps"
+  ],
+  "src/components/TruncatedLabel/TruncatedLabel.tsx.fixture": ["claude-rules/layout-effect-for-measure"]
+}

@@ -1,0 +1,3 @@
+Found it.
+The export job left the tenant id out of the cache key, so some users saw another tenant's old data.
+I'll push a fix today and add a test that runs two tenants side by side.

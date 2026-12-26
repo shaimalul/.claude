@@ -1,0 +1,4 @@
+{
+  "src/components/Toast/Toast.module.scss.fixture": ["css/no-z-index-literal", "css/no-ease-in", "css/no-transition-all", "css/focus-outline", "css/animate-transform-opacity", "css/no-scale-zero", "css/reduced-motion"],
+  "src/components/FeatureCard/FeatureCard.module.scss.fixture": ["css/no-gradient-text", "css/no-accent-stripe", "css/no-glass", "css/no-glow", "css/no-blur-blob", "css/no-looping-animation"]
+}

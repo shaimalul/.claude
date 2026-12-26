@@ -1,50 +1,9 @@
 # Security Guidelines
 
-## Mandatory Security Checks
+## Secrets
 
-Before ANY commit:
-- [ ] No hardcoded secrets (API keys, passwords, tokens)
-- [ ] All user inputs validated
-- [ ] SQL injection prevention (parameterized queries)
-- [ ] XSS prevention (sanitized HTML)
-- [ ] CSRF protection enabled
-- [ ] Authentication/authorization verified
-- [ ] Rate limiting on all endpoints
-- [ ] Error messages don't leak sensitive data
+`edit-content-guard.js` blocks known key and token formats in any write, and a literal token in `.npmrc`. The lint rules `no-credentials-in-url` and `no-sensitive-log` block a password in a connection string and a secret in a log. A secret no check recognizes (a password, an internal key) follows the same rule: read it from the environment, fail fast when it is missing, and never echo it.
 
-## Secret Management
+## A Security Issue Found
 
-```typescript
-// NEVER: Hardcoded secrets
-const apiKey = "sk-proj-xxxxx"
-
-// ALWAYS: Environment variables
-const apiKey = process.env.OPENAI_API_KEY
-
-if (!apiKey) {
-  throw new Error('OPENAI_API_KEY not configured')
-}
-```
-
-## Security Response Protocol
-
-If security issue found:
-1. STOP immediately
-2. Use **security-agent** agent via `/consult security`
-3. Fix CRITICAL issues before continuing
-4. Rotate any exposed secrets
-5. Review entire codebase for similar issues
-
-## OWASP Top 10 Awareness
-
-Always consider:
-1. Injection
-2. Broken Authentication
-3. Sensitive Data Exposure
-4. XML External Entities (XXE)
-5. Broken Access Control
-6. Security Misconfiguration
-7. Cross-Site Scripting (XSS)
-8. Insecure Deserialization
-9. Using Components with Known Vulnerabilities
-10. Insufficient Logging & Monitoring
+Stop and report it before continuing; rotate any exposed secret. In a code review the finding itself is the response: report it as `[Blocker]` and finish the review. For OWASP checks and secure patterns, load `security-patterns` or delegate to `security-agent`.

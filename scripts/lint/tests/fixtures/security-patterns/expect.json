@@ -1,0 +1,17 @@
+{
+  "src/auth/auth.service.ts.fixture": [
+    "claude-rules/no-weak-password-hash",
+    "claude-rules/no-sql-interpolation",
+    "claude-rules/no-sensitive-log",
+    "claude-rules/jwt-safe-options",
+    "claude-rules/no-code-injection"
+  ],
+  "src/auth/server.ts.fixture": [
+    "claude-rules/no-open-cors",
+    "claude-rules/secure-cookie-options",
+    "claude-rules/validate-request-body"
+  ],
+  "src/components/CommentBody.tsx.fixture": [
+    "claude-rules/no-unsanitized-html"
+  ]
+}

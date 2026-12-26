@@ -1,0 +1,3 @@
+type CommentBodyProps = { html: string };
+
+export const CommentBody = ({ html }: CommentBodyProps) => <div className="comment" dangerouslySetInnerHTML={{ __html: html }} />;
