@@ -186,7 +186,7 @@ Combined stats:
 
 ### 4.1 Push (if --push or --pr)
 
-The user pushes (`git-workflow` Pushing). Print this command, then wait until they say it ran:
+Pushing is the user's call (`git-workflow` Pushing). Print this command, then wait until they say it ran:
 
 ```bash
 git push -u origin <integration-branch>

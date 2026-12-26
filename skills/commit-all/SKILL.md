@@ -82,7 +82,7 @@ Write the approved doc changes, then run the chain `check-plan.js` printed, exac
 
 Run `bash $S/report.sh <START> <N>` and show its table and its one closing line: all committed, landed some of N with what is left, or no commits created. Show skipped files separately.
 
-`git-guardrails` blocks every `git push` the agent runs, so the user always pushes. On a protected branch, say: "You're on a protected branch, so I won't suggest a push." Otherwise end with:
+Pushing is the user's call (`git-workflow` Pushing), so this skill only hands off the command. On a protected branch, say: "You're on a protected branch, so I won't suggest a push." Otherwise end with:
 
 - To publish: `git push --set-upstream origin <current-branch>`, run by the user
 - Then, for a draft PR: run `/create-pr`. It owns the PR: draft only, the parent branch as base, the body from `pr-description`, and your confirmation before anything is posted

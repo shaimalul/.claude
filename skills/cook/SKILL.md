@@ -63,7 +63,7 @@ Write the verdict `ship` only when every dimension of every shot meets the bar b
 | Upstream says                           | Here                                                                 |
 | --------------------------------------- | -------------------------------------------------------------------- |
 | Commit at the end of every round        | A patch per round (visual-loop step 6); commits are `/commit-all`    |
-| Push or publish when the brief allows   | The user pushes and publishes; `git-guardrails.js` blocks a push     |
+| Push or publish when the brief allows   | The user pushes and publishes; no hook stops a push, so ask first    |
 | A critic from another model             | Only a model the user names                                          |
 | Pace a 5h usage window                  | Not used                                                             |
 | Its slop ban list, for UI               | `ui-taste` tells and the CSS lint                                    |
